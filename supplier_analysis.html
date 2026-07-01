@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>项目管理工具</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;color:#2c2c2a;background:#eef5ee;min-height:100vh;display:flex}
+
+/* ===== Sidebar ===== */
+.sidebar{width:200px;background:#2E7D32;color:#fff;display:flex;flex-direction:column;flex-shrink:0;min-height:100vh;position:sticky;top:0}
+.sidebar-logo{padding:20px 16px;font-size:15px;font-weight:600;border-bottom:0.5px solid rgba(255,255,255,0.15);display:flex;align-items:center;gap:8px}
+.sidebar-logo .dot{width:8px;height:8px;border-radius:50%;background:#81C784}
+.sidebar-nav{flex:1;padding:12px 0}
+.sidebar-nav a{display:flex;align-items:center;gap:10px;padding:12px 16px;color:rgba(255,255,255,0.75);text-decoration:none;font-size:13px;font-weight:500;transition:all .15s;border-left:3px solid transparent;cursor:pointer}
+.sidebar-nav a:hover{color:#fff;background:rgba(255,255,255,0.08)}
+.sidebar-nav a.active{color:#fff;background:rgba(255,255,255,0.12);border-left-color:#81C784}
+.sidebar-nav a .icon{font-size:16px;width:20px;text-align:center}
+.sidebar-footer{padding:14px 16px;border-top:0.5px solid rgba(255,255,255,0.15);font-size:11px;color:rgba(255,255,255,0.4)}
+
+/* ===== Main Content ===== */
+.main-content{flex:1;min-width:0;display:flex;flex-direction:column}
+.app-page{display:none;flex:1;flex-direction:column}
+.app-page.active{display:flex}
+
+/* ===== Shared Header ===== */
+.header{background:#fff;border-bottom:0.5px solid rgba(0,0,0,0.08);padding:14px 24px;display:flex;align-items:center;gap:12px;border-left:4px solid #4CAF50}
+.header h1{font-size:15px;font-weight:600;color:#2c2c2a}
+.header .subtitle{font-size:12px;color:#6b8e6b;font-weight:500}
+.container{max-width:1200px;margin:0 auto;padding:20px 24px;width:100%}
+
+/* ===== Upload ===== */
+.upload-zone{background:#fff;border:0.5px solid rgba(0,0,0,0.12);border-radius:12px;padding:40px;text-align:center;cursor:pointer;transition:border-color 0.2s,background 0.2s;margin-bottom:20px}
+.upload-zone:hover,.upload-zone.drag-over{border-color:#4CAF50;background:#f6fdf6}
+.upload-zone .icon{font-size:32px;margin-bottom:12px;color:#81C784}
+.upload-zone p{color:#4a6b4a;font-size:13px;margin-bottom:8px;font-weight:500}
+.upload-zone .hint{font-size:12px;color:#8a9e8a}
+.upload-zone input{display:none}
+.btn-upload{display:inline-block;padding:8px 20px;background:#4CAF50;color:#fff;border-radius:8px;font-size:13px;cursor:pointer;border:none;margin-top:12px;font-weight:500}
+.btn-upload:hover{background:#388E3C}
+
+/* ===== Charging Page Specific ===== */
+.btn-update{padding:6px 16px;background:#fff;color:#4CAF50;border:1px solid #4CAF50;border-radius:8px;font-size:12px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn-update:hover{background:#f6fdf6}
+.balance-bar{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;padding:16px;margin-bottom:20px}
+.balance-bar .bar-title{font-size:13px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.balance-bar .bar-title .hint{font-size:11px;font-weight:400;color:#6b8e6b;margin-left:10px}
+.balance-items{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.balance-item{display:flex;align-items:center;gap:8px}
+.balance-item .b-label{font-size:12px;color:#4a6b4a;min-width:56px;white-space:nowrap;font-weight:500}
+.balance-item input{flex:1;padding:6px 10px;border:0.5px solid rgba(0,0,0,0.15);border-radius:6px;font-size:13px;outline:none;font-family:inherit}
+.balance-item input:focus{border-color:#4CAF50}
+.balance-item .unit{font-size:12px;color:#8a9e8a}
+.info-bar{display:flex;gap:12px;align-items:center;background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:12px;color:#4a6b4a;flex-wrap:wrap;font-weight:500}
+.info-bar .tag{background:#e8f5e9;padding:2px 8px;border-radius:4px;color:#2E7D32}
+.section-title{font-size:14px;font-weight:600;color:#2c2c2a;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title .badge{font-size:11px;font-weight:400;color:#6b8e6b;background:#e8f5e9;padding:2px 8px;border-radius:4px}
+.supplier-cards{display:grid;gap:16px;margin-bottom:24px}
+.supplier-card{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;overflow:hidden}
+.card-header{padding:14px 16px 12px;border-bottom:0.5px solid rgba(0,0,0,0.07);display:flex;justify-content:space-between;align-items:center}
+.card-header .name{font-size:13px;font-weight:600;color:#2c2c2a}
+.card-header .short-name{font-size:11px;color:#6b8e6b;margin-top:2px}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.status-ok{background:#4CAF50}
+.status-warn{background:#FF9800}
+.status-danger{background:#E24B4A}
+.metrics-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:0}
+.metric{padding:12px 14px;border-right:0.5px solid rgba(0,0,0,0.07)}
+.metric:last-child{border-right:none}
+.metric .label{font-size:11px;color:#8a9e8a;margin-bottom:6px;white-space:nowrap}
+.metric .value{font-size:18px;font-weight:600;color:#2c2c2a;white-space:nowrap}
+.metric .value.highlight{color:#2E7D32}
+.metric .value.danger{color:#A32D2D}
+.metric .sub{font-size:11px;color:#8a9e8a;margin-top:2px}
+.predict-row{padding:12px 16px;background:#eef5ee;border-top:0.5px solid rgba(0,0,0,0.07);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.predict-row .label{font-size:12px;color:#4a6b4a;font-weight:500}
+.predict-row .amount{font-size:14px;font-weight:600}
+.predict-row .amount.red{color:#A32D2D}
+.predict-row .amount.green{color:#2E7D32}
+.predict-row .detail{font-size:11px;color:#8a9e8a;margin-left:4px}
+.recharge-row{padding:10px 16px;border-top:0.5px solid rgba(0,0,0,0.07);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.recharge-row .r-label{color:#4a6b4a;font-weight:500;white-space:nowrap;font-size:11px}
+.recharge-row input{padding:4px 8px;border:0.5px solid rgba(0,0,0,0.15);border-radius:4px;font-size:12px;outline:none;font-family:inherit;width:90px}
+.recharge-row input[type="date"]{width:120px}
+.recharge-row input:focus{border-color:#4CAF50}
+.recharge-row .unit{color:#8a9e8a;font-size:11px}
+.btn-copy{padding:5px 14px;background:#4CAF50;color:#fff;border:none;border-radius:6px;font-size:12px;cursor:pointer;font-weight:500;white-space:nowrap;margin-left:auto}
+.btn-copy:hover{background:#388E3C}
+.btn-copy:active{transform:scale(0.97)}
+.btn-copy.copied{background:#2E7D32}
+.btn-clear-balance{padding:3px 10px;background:none;color:#8a9e8a;border:0.5px solid #c8dcc8;border-radius:4px;font-size:11px;cursor:pointer;white-space:nowrap}
+.btn-clear-balance:hover{color:#A32D2D;border-color:#E8B4B4;background:#FFF0F0}
+.chart-section{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;padding:16px;margin-bottom:24px}
+.chart-wrap{position:relative;width:100%;height:260px}
+.loading{text-align:center;padding:60px;color:#8a9e8a;font-size:13px}
+.loading .spinner{width:24px;height:24px;border:2px solid #c8e6c9;border-top-color:#4CAF50;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.alert{padding:10px 14px;border-radius:8px;font-size:12px;margin-bottom:16px}
+.alert-warn{background:#FFF3E0;color:#633806;border:0.5px solid #FFCC80}
+.table-wrap{overflow-x:auto;margin-bottom:24px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#e8f5e9;padding:8px 12px;text-align:right;font-weight:600;color:#2E7D32;border-bottom:0.5px solid rgba(0,0,0,0.1);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:8px 12px;text-align:right;border-bottom:0.5px solid rgba(0,0,0,0.07);color:#2c2c2a;white-space:nowrap}
+td:first-child{text-align:left;font-weight:500}
+tr:hover td{background:#f6fdf6}
+.cell-red{color:#A32D2D;font-weight:600}
+.cell-green{color:#2E7D32}
+.tabs{display:flex;gap:2px;background:#e8f5e9;border-radius:8px;padding:3px;margin-bottom:20px;width:fit-content}
+.tab{padding:6px 16px;border-radius:6px;font-size:12px;cursor:pointer;color:#6b8e6b;border:none;background:none;font-weight:500}
+.tab.active{background:#fff;color:#2E7D32;font-weight:600;box-shadow:0 0 0 0.5px rgba(0,0,0,0.1)}
+#main-content{display:none}
+.page{display:none}
+.page.active{display:block}
+
+/* ===== Chelaishun Page Specific ===== */
+.cl-header-info{display:flex;gap:12px;align-items:center;background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:8px;padding:10px 16px;margin-bottom:20px;font-size:12px;color:#4a6b4a;flex-wrap:wrap;font-weight:500}
+.cl-header-info .tag{background:#e8f5e9;padding:2px 8px;border-radius:4px;color:#2E7D32}
+/* Pivot Summary Table */
+.cl-pivot-section{margin-bottom:20px}
+.cl-pivot-title{font-size:14px;font-weight:600;color:#2c2c2a;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.cl-pivot-title .badge{font-size:11px;font-weight:400;color:#6b8e6b;background:#e8f5e9;padding:2px 8px;border-radius:4px}
+.cl-pivot-wrap{overflow-x:auto;background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;margin-bottom:20px}
+.cl-pivot-table{width:100%;border-collapse:collapse;font-size:13px}
+.cl-pivot-table th{background:#f5f5f5;color:#424242;padding:10px 14px;text-align:center;font-weight:600;border:1px solid #e0e0e0;white-space:nowrap}
+.cl-pivot-table th:first-child{text-align:center}
+.cl-pivot-table td{padding:9px 14px;text-align:center;border:1px solid #e8e8e8;color:#333;white-space:nowrap}
+.cl-pivot-table td:first-child{text-align:center;font-weight:500}
+.cl-pivot-table tr:hover td{background:#fafcfa}
+.cl-pivot-table .row-total{font-weight:700;background:#f0f4f0}
+.cl-pivot-table .grand-total{font-weight:700;background:#e8ede8;color:#3a6b3a}
+/* OA Table */
+.oa-table-wrap{overflow-x:auto;background:#fff;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:20px}
+.oa-table{width:100%;border-collapse:collapse;font-size:12px}
+.oa-table th{background:#f5f5f5;color:#424242;padding:10px 12px;text-align:center;font-weight:600;white-space:nowrap;border:1px solid #e0e0e0;vertical-align:middle;font-size:11px}
+.oa-table td{padding:10px 12px;text-align:center;border:1px solid #e8e8e8;color:#333;vertical-align:middle;font-size:12px}
+.oa-table td.text-left{text-align:left}
+.oa-table tr:nth-child(even) td{background:#fafafa}
+.oa-table .row-header{background:#f0f4f0;font-weight:600;color:#3a6b3a;text-align:center}
+.oa-table .row-total{background:#eef2ee;font-weight:600}
+.oa-table .row-total td{border-top:2px solid #c8d6c8}
+.oa-table .amount-detail{text-align:left;min-width:170px;white-space:normal;overflow-wrap:break-word;word-break:keep-all;line-height:1.5;font-size:12px;color:#333;font-weight:500}
+.oa-table .pay-amount{font-weight:700;color:#555;white-space:nowrap}
+.oa-table .dash{color:#bbb}
+
+/* ===== 快捷入口 ===== */
+.oa-module{max-width:900px}
+.oa-card{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;padding:20px}
+.oa-card-title{font-size:14px;font-weight:600;color:#2c2c2a;margin-bottom:16px;padding-bottom:10px;border-bottom:0.5px solid rgba(0,0,0,0.08)}
+.oa-form-row{display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.oa-form-label{font-size:13px;color:#4a6b4a;font-weight:500}
+.oa-form-unit{font-size:12px;color:#8a9e8a}
+.oa-form-row input{padding:6px 10px;border:0.5px solid rgba(0,0,0,0.15);border-radius:6px;font-size:13px;outline:none;font-family:inherit}
+.oa-form-row input:focus{border-color:#4CAF50}
+.oa-result{background:#f5f7f5;border:0.5px solid #c8dcc8;border-radius:8px;padding:16px;margin-bottom:14px;font-size:13px;line-height:1.9;color:#2c2c2a;white-space:pre-wrap;min-height:40px;display:none}
+.oa-result.show{display:block}
+.oa-result .oa-red{color:#A32D2D;font-weight:600}
+.oa-result .oa-bold{font-weight:600}
+.btn-oa{padding:8px 20px;background:#4CAF50;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;font-weight:500}
+.btn-oa:hover{background:#388E3C}
+.btn-oa:disabled{background:#bdbdbd;cursor:not-allowed}
+.oa-table .pay-subtotal{font-weight:700;color:#333;background:#fafcfa;font-size:13px}
+.oa-btn-group{display:flex;gap:10px;margin-bottom:20px}
+.btn-oa-copy{padding:8px 20px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn-oa-copy:hover{background:#1B5E20}
+.btn-oa-copy:active{transform:scale(0.97)}
+.btn-oa-export{padding:8px 20px;background:#fff;color:#2E7D32;border:1px solid #2E7D32;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn-oa-export:hover{background:#f0f7f0}
+.cl-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.cl-summary-card{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:10px;padding:16px;text-align:center}
+.cl-summary-card .cl-label{font-size:11px;color:#8a9e8a;margin-bottom:6px}
+.cl-summary-card .cl-value{font-size:22px;font-weight:700;color:#2E7D32}
+.cl-summary-card .cl-value.red{color:#A32D2D}
+.cl-summary-card .cl-sub{font-size:11px;color:#8a9e8a;margin-top:4px}
+
+/* ===== Warning System ===== */
+.warn-controls{display:flex;gap:12px;align-items:center;margin-bottom:20px;flex-wrap:wrap;padding:16px;background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px}
+.warn-controls select,.warn-controls input{padding:8px 12px;border:0.5px solid rgba(0,0,0,0.15);border-radius:6px;font-size:13px;font-family:inherit;outline:none;min-width:140px}
+.warn-controls select:focus,.warn-controls input:focus{border-color:#4CAF50}
+.warn-controls label{font-size:12px;color:#4a6b4a;font-weight:500}
+.warn-section{margin-bottom:20px}
+.warn-section h4{font-size:13px;font-weight:600;color:#2c2c2a;margin-bottom:10px}
+.warn-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:20px}
+.warn-card{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:10px;padding:16px;text-align:center}
+.warn-card .warn-label{font-size:11px;color:#8a9e8a;margin-bottom:6px}
+.warn-card .warn-value{font-size:22px;font-weight:700;color:#2c2c2a}
+.warn-card .warn-value.green{color:#2E7D32}
+.warn-card .warn-value.red{color:#A32D2D}
+.warn-card .warn-value.orange{color:#F57C00}
+.warn-card .warn-sub{font-size:11px;color:#8a9e8a;margin-top:4px}
+.risk-badge{display:inline-block;padding:4px 14px;border-radius:20px;font-size:12px;font-weight:600;margin-top:6px}
+.risk-safe{color:#2E7D32;background:#e8f5e9}
+.risk-warn{color:#E65100;background:#fff3e0}
+.risk-danger{color:#C62828;background:#ffebee}
+.warn-table-wrap{overflow-x:auto;background:#fff;border:0.5px solid rgba(0,0,0,0.08);border-radius:10px;margin-bottom:16px}
+.warn-table{width:100%;border-collapse:collapse;font-size:12px}
+.warn-table th{background:#e8f5e9;padding:8px 12px;text-align:center;font-weight:600;color:#2E7D32;border-bottom:0.5px solid rgba(0,0,0,0.1);white-space:nowrap;font-size:12px}
+.warn-table td{padding:8px 12px;text-align:center;border-bottom:0.5px solid rgba(0,0,0,0.07);color:#2c2c2a;white-space:nowrap;font-size:12px}
+.warn-table td.date-cell{color:#6b8e6b;font-weight:400}
+.warn-table td.amt-cell{font-weight:600}
+.warn-table tr:hover td{background:#f6fdf6}
+.warn-table .row-total td{font-weight:700;color:#2E7D32;background:#f6fdf6;border-top:0.5px solid #c8e6c9}
+
+@media(max-width:1000px){
+  .metrics-grid{grid-template-columns:repeat(4,1fr)}
+  .balance-items{grid-template-columns:repeat(2,1fr)}
+  .sidebar{position:fixed;left:-200px;top:0;z-index:100;transition:left .25s}
+  .sidebar.open{left:0}
+  .main-content{margin-left:0}
+}
+@media(max-width:768px){
+  .sidebar{display:none}
+  .oa-table{font-size:11px}
+  .oa-table th,.oa-table td{padding:6px 8px}
+}
+/* === ICBC 结算表样式 === */
+.icbc-upload{background:#fafcfa;border:2px dashed #c8e6c9;border-radius:12px;padding:32px 20px;text-align:center;cursor:pointer;margin:16px 0;transition:all .2s}
+.icbc-upload:hover,.icbc-upload.drag-over{border-color:#66bb6a;background:#f1f8f1}
+.icbc-upload .upload-icon{font-size:32px;margin-bottom:8px}
+.icbc-upload .upload-text{font-size:13px;color:#5f5e5a}
+.icbc-upload .upload-hint{font-size:11px;color:#999;margin-top:4px}
+.icbc-result{overflow-x:auto;margin-top:16px}
+.icbc-table{width:100%;border-collapse:collapse;font-size:12px}
+.icbc-table th{background:#e8f5e9;color:#1b5e20;font-weight:600;padding:10px 12px;text-align:center;border-bottom:1px solid #c8e6c9;position:sticky;top:0;z-index:1}
+.icbc-table td{padding:8px 12px;text-align:center;border-bottom:0.5px solid rgba(0,0,0,0.06);color:#2c2c2a;font-weight:500}
+.icbc-table td.date-cell{font-size:12px;font-weight:600;color:#2c2c2a}
+.icbc-table td.amt-cell{font-weight:600;text-align:center}
+.icbc-table tr.row-error td{background:#fff5f5;color:#A32D2D}
+.icbc-table tr.row-warn td{background:#fffdf0}
+.icbc-table td.cell-error{background:#ffeaea;color:#A32D2D;font-weight:600}
+.icbc-table td.cell-missing{color:#bbb;font-style:italic}
+.icbc-table .err-msg{font-size:10px;color:#A32D2D;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icbc-stats{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:#5f5e5a}
+.icbc-stats span{background:#f5f5f5;padding:4px 12px;border-radius:6px}
+.icbc-stats .stat-ok{background:#e8f5e9;color:#1b5e20}
+.icbc-stats .stat-err{background:#fce4e4;color:#A32D2D}
+.btn-icbc{padding:8px 20px;border:none;border-radius:8px;font-size:13px;cursor:pointer;margin-top:12px;margin-right:8px;font-weight:500;transition:all .2s}
+.btn-icbc.primary{background:#2E7D32;color:#fff}
+.btn-icbc.primary:hover{background:#1b5e20}
+.btn-icbc.primary:disabled{background:#ccc;cursor:not-allowed}
+.btn-icbc.secondary{background:#f5f5f5;color:#333;border:0.5px solid #ddd}
+.btn-icbc.secondary:hover{background:#e8e8e8}
+
+/* ICBC 进度条 */
+.icbc-progress-wrap{width:100%;max-width:400px;margin:16px auto 0;display:none}
+.icbc-progress-wrap.show{display:block}
+.icbc-progress-bar{width:100%;height:8px;background:#e0e0e0;border-radius:4px;overflow:hidden}
+.icbc-progress-fill{height:100%;background:linear-gradient(90deg,#66bb6a,#2E7D32);border-radius:4px;transition:width .2s ease;width:0%}
+.icbc-progress-text{font-size:11px;color:#5f5e5a;text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo"><span class="dot"></span> 项目管理工具</div>
+  <nav class="sidebar-nav" id="sidebarNav">
+    <a class="active" onclick="switchApp('charging')" id="nav-charging">
+      <span class="icon">⚡</span> 充电项目
+    </a>
+    <a onclick="switchApp('chelaishun')" id="nav-chelaishun">
+      <span class="icon">📋</span> 车来顺项目
+    </a>
+    <a onclick="switchApp('oa')" id="nav-oa">
+      <span class="icon">📝</span> 快捷入口
+    </a>
+    <a onclick="switchApp('icbc')" id="nav-icbc">
+      <span class="icon">🏦</span> 工行收入结算表
+    </a>
+  </nav>
+  <div class="sidebar-footer">v1.0 · 数据本地存储</div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<div class="main-content">
+
+<!-- ==================== PAGE 1: 充电项目详情 ==================== -->
+<section id="app-charging" class="app-page active">
+
+<div class="header">
+  <div style="flex:1">
+    <h1>供应商预存款分析</h1>
+    <div class="subtitle">上传充电订单数据，填入各供应商当前余额，自动判断是否需要充值</div>
+  </div>
+  <button class="btn-update" id="btnUpdate" style="display:none" onclick="document.getElementById('fileInput').click()">更新数据</button>
+  <div style="text-align:right;font-size:13px;color:#4a6b4a;white-space:nowrap">
+    <div style="font-weight:600" id="currentTime">—</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div id="upload-area">
+    <div class="upload-zone" id="dropZone">
+      <div class="icon">&#128196;</div>
+      <p>将 Excel 文件拖拽到此处，或点击选择文件</p>
+      <div class="hint">支持 .xlsx / .xls 格式 &nbsp;·&nbsp; 充电订单导出文件</div>
+      <label class="btn-upload"> 选择文件
+        <input type="file" id="fileInput" accept=".xlsx,.xls">
+      </label>
+    </div>
+  </div>
+
+  <div id="loading-area" style="display:none">
+    <div class="loading">
+      <div class="spinner"></div>
+      <div id="loading-msg">正在读取数据...</div>
+    </div>
+  </div>
+
+  <div id="main-content">
+    <div class="info-bar" id="infoBar"></div>
+
+    <div id="balanceBar" class="balance-bar" style="display:none">
+      <div class="bar-title">
+        <span><span>当前预存余额（元）</span><span class="hint">输入后自动计算可支撑天数及是否需要补款，数据自动保存</span></span>
+        <button class="btn-clear-balance" onclick="clearAllBalances()" title="清空所有已填余额">清空余额</button>
+      </div>
+      <div class="balance-items" id="balanceItems"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchPage('cards')">卡片视图</button>
+      <button class="tab" onclick="switchPage('table')">汇总表格</button>
+      <button class="tab" onclick="switchPage('chart')">趋势图表</button>
+      <button class="tab" onclick="switchPage('warn')">资金预警</button>
+    </div>
+
+    <div id="page-cards" class="page active">
+      <div class="section-title">各供应商分析<span class="badge">预测基于近3天日均</span></div>
+      <div class="supplier-cards" id="supplierCards"></div>
+    </div>
+
+    <div id="page-table" class="page">
+      <div class="section-title">汇总对比表</div>
+      <div class="table-wrap"><table id="summaryTable">
+        <thead><tr><th>供应商</th><th>当前余额</th><th>可撑天数</th><th>历史日均</th><th>近3天日均</th><th>本月合计</th><th>本月日均</th><th>单日最高</th><th>累计消费</th><th>本周预测消费</th><th>需充值</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table></div>
+    </div>
+
+    <div id="page-chart" class="page">
+      <div class="section-title">近30天日消费趋势</div>
+      <div class="chart-section">
+        <div id="legend" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:12px;color:#5f5e5a"></div>
+        <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="section-title">近7天日消费趋势</div>
+      <div class="chart-section">
+        <div id="legend7" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:12px;color:#5f5e5a"></div>
+        <div class="chart-wrap"><canvas id="daily7Chart"></canvas></div>
+      </div>
+      <div class="section-title">本周预测充值金额</div>
+      <div class="chart-section"><div class="chart-wrap" style="height:200px"><canvas id="predictChart"></canvas></div></div>
+    </div>
+
+    <div id="page-warn" class="page">
+      <div class="section-title">资金消耗预警系统<span class="badge">基于最近7天消费数据预测</span></div>
+
+      <div class="warn-controls" id="warnControls">
+        <label>供应商：</label>
+        <select id="warnSupplier" onchange="onWarnSupplierChange()"><option value="">— 请选择 —</option></select>
+        <label style="margin-left:8px">预测模式：</label>
+        <select id="warnMode" onchange="updateWarn()">
+          <option value="standard">标准模式</option>
+          <option value="conservative">保守模式（增长率×1.2）</option>
+          <option value="optimistic">乐观模式（增长率×0.8）</option>
+        </select>
+        <label style="margin-left:8px">当前余额：</label>
+        <input type="number" id="warnBalance" placeholder="输入余额" step="0.01" min="0" oninput="updateWarn()" style="width:140px">
+        <span style="font-size:12px;color:#8a9e8a">元</span>
+      </div>
+
+      <div class="warn-section" id="warnResult" style="display:none">
+        <!-- 最近7天消费明细 -->
+        <h4>最近7天消费明细</h4>
+        <div class="warn-table-wrap">
+          <table class="warn-table">
+            <thead><tr><th>日期</th><th>日消费金额</th></tr></thead>
+            <tbody id="warnDailyBody"></tbody>
+          </table>
+        </div>
+
+        <!-- 预测结果卡片 -->
+        <h4 style="margin-top:4px">预测结果</h4>
+        <div class="warn-cards" id="warnCards"></div>
+
+        <!-- 未来每日预测表 -->
+        <h4 style="margin-top:4px">未来每日预测消费</h4>
+        <div class="warn-table-wrap">
+          <table class="warn-table" id="warnFutureTable">
+            <thead><tr><th style="width:20%">天数</th><th style="width:35%">日期</th><th style="width:45%">预测消费</th></tr></thead>
+            <tbody id="warnFutureBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="warnEmpty" style="text-align:center;padding:40px;color:#8a9e8a;font-size:13px">请先上传数据，然后选择供应商并输入余额</div>
+    </div>
+  </div>
+
+</div><!-- /container charging -->
+</section><!-- /app-charging -->
+
+
+<!-- ==================== PAGE 2: 车来顺项目详情 ==================== -->
+<section id="app-chelaishun" class="app-page">
+
+<div class="header">
+  <div style="flex:1">
+    <h1>车来顺周卡还款明细</h1>
+    <div class="subtitle">上传客户周卡账单，按渠道和是否保理分组，生成每周二还款OA表</div>
+  </div>
+  <button class="btn-update" id="btnUpdateCL" style="display:none" onclick="document.getElementById('fileInputCL').click()">更新数据</button>
+  <div style="text-align:right;font-size:13px;color:#4a6b4a;white-space:nowrap">
+    <div style="font-weight:600" id="currentTimeCL">—</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div id="cl-upload-area">
+    <div class="upload-zone" id="dropZoneCL">
+      <div class="icon">&#128196;</div>
+      <p>将客户周卡账单拖拽到此处，或点击选择文件</p>
+      <div class="hint">支持 .xlsx / .xls 格式 &nbsp;·&nbsp; 解悠自营周卡商户导出文件</div>
+      <label class="btn-upload"> 选择文件
+        <input type="file" id="fileInputCL" accept=".xlsx,.xls">
+      </label>
+    </div>
+  </div>
+
+  <div id="cl-loading-area" style="display:none">
+    <div class="loading"><div class="spinner"></div><div id="clLoadingMsg">正在读取数据...</div></div>
+  </div>
+
+  <div id="cl-main-content" style="display:none">
+    <div class="cl-header-info" id="clInfoBar"></div>
+
+    <!-- Pivot Summary: 渠道 × 是否保理 -->
+    <div class="cl-pivot-section">
+      <div class="cl-pivot-title">渠道保理汇总<span class="badge">按支付通道 × 是否保理 分组</span></div>
+      <div class="cl-pivot-wrap">
+        <table class="cl-pivot-table" id="pivotTable">
+          <thead><tr>
+            <th style="text-align:left">支付渠道</th><th>否（非保理）</th><th>是（保理）</th><th>总计</th>
+          </tr></thead>
+          <tbody id="pivotBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- OA Repayment Table -->
+    <div class="cl-pivot-title">每周二还款 OA 表<span class="badge">可直接复制或导出</span></div>
+
+    <div class="oa-btn-group">
+      <button class="btn-oa-copy" onclick="copyOATable()">📋 复制OA还款表（文本格式）</button>
+      <button class="btn-oa-copy" onclick="copyOAText()">📝 一键复制OA文案</button>
+      <button class="btn-oa-export" onclick="exportOATable()">📤 导出为Excel</button>
+    </div>
+
+    <div class="oa-table-wrap">
+      <table class="oa-table" id="oaTable">
+        <thead><tr>
+          <th style="width:90px">每周二还款</th>
+          <th style="width:90px">车来顺分类</th>
+          <th style="width:80px">代扣结果</th>
+          <th style="width:80px">车来顺渠道</th>
+          <th style="width:85px">解悠清分逻辑</th>
+          <th style="width:95px">解悠支付渠道</th>
+          <th style="width:95px">打款完成时间</th>
+          <th style="width:80px">车来顺收款<br/>渠道</th>
+          <th style="width:170px">车来顺账户信息</th>
+          <th style="width:130px">金额明细</th>
+          <th style="width:110px">付款金额</th>
+        </tr></thead>
+        <tbody id="oaTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /container chelaishun -->
+</section><!-- /app-chelaishun -->
+
+<!-- ==================== PAGE 3: OA文案内容复制 ==================== -->
+<section id="app-oa" class="app-page">
+
+<div class="header">
+  <div style="flex:1">
+    <h1>OA文案内容复制</h1>
+    <div class="subtitle">填写信息后一键生成并复制OA文案</div>
+  </div>
+</div>
+
+<div class="container">
+  <!-- 发行方通行费支付模块 -->
+  <div class="oa-module">
+    <div class="section-title">发行方通行费支付模块</div>
+
+    <!-- 路网通行费支付 -->
+    <div class="oa-card">
+      <div class="oa-card-title">路网通行费支付</div>
+      <div class="oa-form-row">
+        <span class="oa-form-label">周期（日）：</span>
+        <input type="number" id="oaRoadDays" min="1" placeholder="如：3" value="" oninput="genOARoad()" style="width:80px">
+        <span class="oa-form-unit">日</span>
+        <span class="oa-form-label" style="margin-left:20px">总金额：</span>
+        <input type="number" id="oaRoadAmt" step="0.01" placeholder="如：50000" value="" oninput="genOARoad()" style="width:140px">
+        <span class="oa-form-unit">元</span>
+      </div>
+      <div class="oa-result" id="oaRoadResult"></div>
+      <button class="btn-oa" id="btnOARoad" onclick="copyOARoad()" disabled>一键复制路网通行费支付OA文案</button>
+    </div>
+
+    <!-- 营销话费费充值 -->
+    <div class="oa-card" style="margin-top:20px">
+      <div class="oa-card-title">营销话费费充值</div>
+      <div class="oa-form-row">
+        <span class="oa-form-label">金额：</span>
+        <input type="number" id="oaCallAmt" step="0.01" placeholder="如：5000" value="" oninput="genOACall()" style="width:140px">
+        <span class="oa-form-unit">元</span>
+        <span class="oa-form-label" style="margin-left:20px">周期（日）：</span>
+        <input type="number" id="oaCallDays" min="1" placeholder="如：3" value="" oninput="genOACall()" style="width:80px">
+        <span class="oa-form-unit">日</span>
+      </div>
+      <div class="oa-result" id="oaCallResult"></div>
+      <button class="btn-oa" id="btnOACall" onclick="copyOACall()" disabled>一键复制营销话费充值OA文案</button>
+    </div>
+  </div>
+
+</div><!-- /container oa -->
+</section><!-- /app-oa -->
+
+
+<section class="app-page" id="app-icbc">
+  <div class="container icbc-container" style="padding:24px 20px;max-width:1100px;margin:0 auto">
+    <h3 style="font-size:14px;font-weight:600;color:#2c2c2a;margin-bottom:16px">工行收入结算表 — 路网日结算单汇总</h3>
+    <div class="icbc-upload" id="icbcDropZone" style="position:relative">
+      <div class="upload-icon" id="icbcUploadIcon">📂</div>
+      <div class="upload-text" id="icbcUploadText">拖拽或点击下方按钮上传日结算单Excel文件</div>
+      <div class="upload-hint" id="icbcUploadHint">支持 .xlsx / .xls 格式，例如「日结算单2026年5月（路网）.xlsx」</div>
+      <div style="margin-top:12px" id="icbcUploadBtn">
+        <input type="file" id="icbcFileInput" accept=".xlsx,.xls" onchange="document.getElementById('icbcFileInput').files[0]&&processICBCFile(document.getElementById('icbcFileInput').files[0])" style="display:none">
+        <label for="icbcFileInput" class="btn-icbc primary" style="cursor:pointer;display:inline-block;padding:8px 20px;border-radius:6px;font-size:13px;font-weight:500">📁 选择文件</label>
+      </div>
+      <div class="icbc-progress-wrap" id="icbcProgressWrap">
+        <div class="icbc-progress-bar"><div class="icbc-progress-fill" id="icbcProgressFill"></div></div>
+        <div class="icbc-progress-text" id="icbcProgressText">正在读取文件...</div>
+      </div>
+    </div>
+    <div id="icbcResult"></div>
+  </div>
+</section><!-- /app-icbc -->
+
+
+</div><!-- /main-content -->
+
+<script>
+// ============================================================
+// GLOBALS
+// ============================================================
+const COLORS = ['#2E7D32','#1976D2','#F57C00','#A32D2D','#7B1FA2','#00838F'];
+let trendChartInst = null, predictChartInst = null, daily7ChartInst = null;
+let currentResults = [];
+let clCurrentData = null;
+
+// ============================================================
+// CLOCK
+// ============================================================
+function updateTime(){
+  const now=new Date();
+  const s=`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  document.getElementById('currentTime').textContent=s;
+  document.getElementById('currentTimeCL').textContent=s;
+}
+updateTime();setInterval(updateTime,1000);
+
+// ============================================================
+// APP SWITCHING (Sidebar Navigation)
+// ============================================================
+function switchApp(app){
+  document.querySelectorAll('.app-page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-nav a').forEach(a=>a.classList.remove('active'));
+  document.getElementById('app-'+app).classList.add('active');
+  document.getElementById('nav-'+app).classList.add('active');
+}
+
+
+// ============================================================
+// ============ CHARGING PAGE LOGIC (existing) ================
+// ============================================================
+
+function switchPage(p){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['cards','table','chart','warn'][i]===p));
+  document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id==='page-'+p));
+  if(p==='warn') initWarnSystem();
+}
+
+const dropZone=document.getElementById('dropZone');
+const fileInput=document.getElementById('fileInput');
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('drag-over')});
+dropZone.addEventListener('dragleave',()=>dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault();dropZone.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change',()=>{
+  if(fileInput.files[0]) processFile(fileInput.files[0]);
+});
+
+function loadBalances(){try{return JSON.parse(localStorage.getItem('supplier_balances')||'{}')}catch(e){return {}}}
+function saveBalances(obj){localStorage.setItem('supplier_balances',JSON.stringify(obj))}
+function clearAllBalances(){
+  if(!confirm('确定要清空所有供应商的预存余额吗？')) return;
+  localStorage.removeItem('supplier_balances');
+  if(currentResults){
+    currentResults.forEach(r=>{r.balance=null});
+    const t=new Date();t.setHours(0,0,0,0);
+    // 本周预测：完整周一~周日 7天（非剩余天数）
+    const dow=t.getDay()||7; // 周日=7
+    const weekStart=new Date(t);weekStart.setDate(t.getDate()-((dow+6)%7)); // 本周周一
+    const weekEnd=new Date(weekStart);weekEnd.setDate(weekStart.getDate()+6); // 本周日
+    renderBalanceBar(currentResults);renderCards(currentResults,t,weekStart,weekEnd);renderTable(currentResults);
+  }
+}
+function loadRechargeInfo(){try{return JSON.parse(localStorage.getItem('supplier_recharge_info')||'{}')}catch(e){return{}}}
+function saveRechargeInfo(obj){localStorage.setItem('supplier_recharge_info',JSON.stringify(obj))}
+function saveAnalysisData(results,filename,minDate,maxDate){
+  localStorage.setItem('supplier_saved_data',JSON.stringify({schemaVer:2/*本地日期格式*/,results,filename,uploadTime:new Date().toISOString(),minDate:minDate.toISOString(),maxDate:maxDate.toISOString()}));
+}
+function loadSavedData(){
+  try{
+    const d=JSON.parse(localStorage.getItem('supplier_saved_data')||'null');
+    if(!d)return null;
+    // schemaVer < 2 说明是旧版toISOString日期格式的数据，已不可靠，丢弃让用户重新上传
+    if(!d.schemaVer || d.schemaVer < 2){ localStorage.removeItem('supplier_saved_data'); return null; }
+    d.minDate=new Date(d.minDate);d.maxDate=new Date(d.maxDate);d.uploadTime=new Date(d.uploadTime);return d;
+  }catch(e){return null}
+}
+
+function setLoading(msg){
+  document.getElementById('upload-area').style.display='none';
+  document.getElementById('loading-area').style.display='block';
+  document.getElementById('main-content').style.display='none';
+  document.getElementById('balanceBar').style.display='none';
+  document.getElementById('loading-msg').textContent=msg;
+}
+
+function fmt(n){
+  if(n===null||n===undefined||isNaN(n)) return '—';
+  return new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+}
+function fmtDateTime(d){if(!d||isNaN(d.getTime()))return'—';return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function dateKey(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function parseDate(s){
+  if(!s)return null;
+  if(typeof s==='number'){const d=new Date((s-25569)*86400000);return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())}
+  const m=String(s).match(/(\d{4})[年\/\-](\d{1,2})[月\/\-](\d{1,2})/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3]);return null;
+}
+
+function processFile(file){
+  setLoading('正在读取文件...');
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      setTimeout(()=>{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        analyzeData(XLSX.utils.sheet_to_json(ws,{header:1,defval:''}),file.name);
+      },50);
+    }catch(err){alert('文件读取失败：'+err.message);location.reload();}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function analyzeData(rows, filename){
+  setLoading('正在计算指标...');
+  setTimeout(()=>{
+    const header=rows[0];
+    const colIdx={
+      endTime: findCol(header,['订单结束时间','结束时间']),
+      amount: findCol(header,['订单金额（元）','订单金额','金额（元）']),
+      supplier: findCol(header,['运营商','供应商']),
+      status: findCol(header,['状态'])
+    };
+    if(colIdx.endTime===-1||colIdx.amount===-1||colIdx.supplier===-1){
+      alert('未找到必要列（订单结束时间/订单金额/运营商），请确认文件格式。');location.reload();return;
+    }
+    const today=new Date();today.setHours(0,0,0,0);
+    const todayTs=today.getTime();
+    const thisMonthStart=new Date(today.getFullYear(),today.getMonth(),1);
+    // 本周预测：完整周一~周日 7天
+    const dow=today.getDay()||7;
+    const weekStart=new Date(today);weekStart.setDate(today.getDate()-((dow+6)%7)); // 本周周一
+    const weekEnd=new Date(weekStart);weekEnd.setDate(weekStart.getDate()+6); // 本周日
+    const supplierData={};let minDate=null,maxDate=null;
+
+    for(let i=1;i<rows.length;i++){
+      const row=rows[i];
+      const supplier=String(row[colIdx.supplier]||'').trim();
+      const amtRaw=row[colIdx.amount];const statusVal=colIdx.status>=0?String(row[colIdx.status]||''):'';
+      if(!supplier)continue;
+      const amt=parseFloat(amtRaw)||0;if(amt<=0)continue;
+      if(colIdx.status>=0&&statusVal&&!statusVal.includes('成功')&&!statusVal.includes('支付'))continue;
+      const dt=parseDate(row[colIdx.endTime]);if(!dt)continue;
+      dt.setHours(0,0,0,0);
+      if(!minDate||dt.getTime()<minDate.getTime())minDate=new Date(dt);
+      if(!maxDate||dt.getTime()>maxDate.getTime())maxDate=new Date(dt);
+      if(!supplierData[supplier])supplierData[supplier]={daily:{},totalAmt:0};
+      const key=dateKey(dt);
+      supplierData[supplier].daily[key]=(supplierData[supplier].daily[key]||0)+amt;
+      supplierData[supplier].totalAmt+=amt;
+    }
+
+    if(!minDate){alert('没有找到有效的订单数据');location.reload();return;}
+    const savedBalances=loadBalances();const results=[];
+    for(const[name,data]of Object.entries(supplierData)){
+      const dailyArr=Object.entries(data.daily).sort((a,b)=>a[0]<b[0]?-1:1);
+      const allDays=dailyArr.map(d=>d[1]);const totalAmt=data.totalAmt;
+      const histAvg=allDays.length?totalAmt/allDays.length:0;
+      // 近3天日期（从今天往前推3天）
+      const _rt3=new Date();
+      const last3Keys=[];for(let i=0;i<3;i++){_rt3.setDate(_rt3.getDate()-1);last3Keys.push(dateKey(_rt3))}
+      const last3Vals=last3Keys.map(k=>data.daily[k]||0);
+      const last3HasData=last3Vals.some(v=>v>0),last3Avg=last3HasData?(last3Vals.reduce((a,b)=>a+b,0)/3):0;
+      const monthKeys=Object.keys(data.daily).filter(k=>{const d=new Date(k);return d>=thisMonthStart&&d<=today});
+      const monthTotal=monthKeys.reduce((s,k)=>s+(data.daily[k]||0),0);
+      const monthDays=monthKeys.length||1,monthAvg=monthTotal/monthDays;
+      const baseRate=last3HasData?last3Avg:histAvg,predicted=baseRate*7; // 完整7天（周一~周日）
+      const maxDaily=allDays.length?Math.max(...allDays):0;
+      results.push({name,histAvg,last3Avg,last3HasData,monthTotal,monthAvg,totalAmt,maxDaily,predicted,daysLeft:7,
+        daily:data.daily,balance:savedBalances[name]||null,rate:baseRate});
+    }
+    results.sort((a,b)=>b.totalAmt-a.totalAmt);
+
+    const twp=results.reduce((s,r)=>s+r.predicted,0),tm=results.reduce((s,r)=>s+r.monthTotal,0),ta=results.reduce((s,r)=>s+r.totalAmt,0);
+    document.getElementById('infoBar').innerHTML=
+      `<span>文件：<span class="tag">${filename}</span></span>`+
+      `<span>更新时间：<span class="tag">${fmtDateTime(new Date())}</span></span>`+
+      `<span>数据范围：<span class="tag">${minDate.toLocaleDateString('zh-CN')} — ${maxDate.toLocaleDateString('zh-CN')}</span></span>`+
+      `<span>供应商：<span class="tag">${results.length} 家</span></span>`+
+      `<span>本月合计：<span class="tag">¥${fmt(tm)}</span></span>`+
+      `<span>累计消费：<span class="tag">¥${fmt(ta)}</span></span>`+
+      `<span>本周预测总消费：<span class="tag" style="color:#A32D2D">¥${fmt(twp)}</span></span>`;
+
+    currentResults=results;saveAnalysisData(results,filename,minDate,maxDate);
+    renderBalanceBar(results);renderCards(results,today,weekStart,weekEnd);renderTable(results);renderCharts(results);
+    document.getElementById('loading-area').style.display='none';document.getElementById('main-content').style.display='block';
+    document.getElementById('balanceBar').style.display='block';document.getElementById('btnUpdate').style.display='inline-block';
+    initWarnSystem();
+  },50);
+}
+
+function findCol(header,names){for(const n of names){const i=header.findIndex(h=>String(h).includes(n));if(i>=0)return i}return -1}
+// 精确匹配列名（排除包含关键词的干扰列，如「支付通道费」不应匹配到「支付通道」）
+function findColExact(header,name){return header.findIndex(h=>String(h).trim()===name)}
+function shortName(name){
+  const m={'江苏云快充新能源科技有限公司':'云快充','国网智慧车联网技术有限公司':'国网e充',
+           '特来电新能源股份有限公司':'特来电','万帮星星充电科技有限公司':'星星充电',
+           '中国南方电网有限责任公司':'南网充电','聊城环鼎新能源科技有限公司':'环鼎新能源'};
+  return m[name]||name.slice(0,6);
+}
+
+// 根据当前日期重新计算所有时间相关指标（加载缓存数据时调用）
+function recalcMetrics(results){
+  const today=new Date();today.setHours(0,0,0,0);
+  const thisMonthStart=new Date(today.getFullYear(),today.getMonth(),1);
+  // 本周预测：完整周一~周日 7天
+  const dow=today.getDay()||7;
+  const weekStart=new Date(today);weekStart.setDate(today.getDate()-((dow+6)%7));
+  const weekEnd=new Date(weekStart);weekEnd.setDate(weekStart.getDate()+6);
+  results.forEach(r=>{
+    const daily=r.daily||{};
+    // 近3天日均
+    const _rt=new Date();
+    const l3k=[];for(let i=0;i<3;i++){_rt.setDate(_rt.getDate()-1);l3k.push(dateKey(_rt))}
+    const l3v=l3k.map(k=>daily[k]||0);
+    r.last3HasData=l3v.some(v=>v>0);
+    r.last3Avg=r.last3HasData?(l3v.reduce((a,b)=>a+b,0)/3):0;
+    // 本月合计 / 本月日均
+    const mk=Object.keys(daily).filter(k=>{const d=new Date(k);return d>=thisMonthStart&&d<=today});
+    r.monthTotal=mk.reduce((s,k)=>s+(daily[k]||0),0);
+    const md=mk.length||1;r.monthAvg=r.monthTotal/md;
+    // 预测：完整7天（周一~周日）
+    r.rate=r.last3HasData?r.last3Avg:r.histAvg;
+    r.predicted=r.rate*7;
+    r.daysLeft=7;
+  });
+  return {today, weekStart, weekEnd};
+}
+function getBalanceRisk(r){
+  const bal=parseFloat(r.balance);
+  if(isNaN(bal)||bal===null)return {cls:'',text:'未填余额',level:0};
+  // 基于剩余天数预计消费（而非完整7天）判断
+  const need=r.remainPredict||0;
+  const shortfall=need-bal;
+  if(shortfall>0)return{cls:'status-danger',text:'余额不足',level:3,shortfall};
+  if(bal<need*1.2)return{cls:'status-warn',text:'余额偏低',level:2};
+  return{cls:'status-ok',text:'余额充足',level:1};
+}
+
+function renderBalanceBar(results){
+  const c=document.getElementById('balanceItems');c.innerHTML='';
+  results.forEach(r=>{
+    const d=document.createElement('div');d.className='balance-item';
+    d.innerHTML=`<span class="b-label">${shortName(r.name)}</span><input type="number" step="0.01" min="0" placeholder="余额" value="${r.balance!==null?r.balance:''}" data-supplier="${r.name}" oninput="onBalanceChange(this)"><span class="unit">元</span>`;
+    c.appendChild(d);
+  });
+}
+function onBalanceChange(input){
+  const name=input.dataset.supplier,val=parseFloat(input.value),saved=loadBalances();
+  if(isNaN(val)||val<0){delete saved[name];input.value=''}else saved[name]=val;
+  saveBalances(saved);
+  for(let i=0;i<currentResults.length;i++){if(currentResults[i].name===name){currentResults[i].balance=isNaN(val)||val<0?null:val;break}}
+  const t=new Date();t.setHours(0,0,0,0);
+  const dow=t.getDay()||7;
+  const weekStart=new Date(t);weekStart.setDate(t.getDate()-((dow+6)%7));
+  const weekEnd=new Date(weekStart);weekEnd.setDate(weekStart.getDate()+6);
+  renderCards(currentResults,t,weekStart,weekEnd);renderTable(currentResults);
+}
+
+function renderCards(results,today,weekStart,weekEnd){
+  const container=document.getElementById('supplierCards');container.innerHTML='';
+  const todayStr=today.toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
+  const weekStartStr=weekStart.toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
+  const weekEndStr=weekEnd.toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
+  const ri=loadRechargeInfo();
+
+  results.forEach((r,idx)=>{
+    const info=ri[r.name]||{},bal=r.balance!==null?r.balance:null,hasBal=bal!==null;
+    const suggestedAmt=Math.max(5000,Math.ceil(r.predicted*1.5/5000)*5000),curReqAmt=info.requestAmount!==undefined?info.requestAmount:suggestedAmt;
+    let daysRemain='—';
+    if(hasBal&&r.rate>0)daysRemain=(bal/r.rate).toFixed(1);
+    // 本周剩余天数预计消费 = 日均 × (周末-今天)
+    const remainDays=Math.max(0,Math.round((weekEnd.getTime()-today.getTime())/86400000));
+    const remainPredict=hasBal&&r.rate>0?r.rate*remainDays:0;
+    r.remainPredict=remainPredict; // 供 getBalanceRisk 使用
+    const risk=getBalanceRisk(r);
+    const sf=hasBal?remainPredict-bal:null;
+    let predictInfo='';
+    if(sf!==null){predictInfo=sf>0?`缺口 ¥${fmt(sf)}，需补款`:`本周绰余 ¥${fmt(-sf)}`}
+    else predictInfo=`本周预测需覆盖 ¥${fmt(r.predicted)}`;
+
+    const card=document.createElement('div');card.className='supplier-card';
+    card.innerHTML=`<div class="card-header">
+      <div><div class="name">${r.name}</div><div class="short-name">${shortName(r.name)}</div></div>
+      <div style="display:flex;align-items:center;font-size:12px;color:#5f5e5a;gap:12px">
+        ${hasBal?`<span>余额 <b>¥${fmt(bal)}</b></span><span style="color:#888780">|</span>`:''}
+        <span>${daysRemain!=='—'?`可撑 <b>${daysRemain}</b> 天`:''}</span>
+        <span class="status-dot ${risk.cls}"></span>${risk.text}
+      </div></div>
+      <div class="metrics-grid">
+        <div class="metric"><div class="label">历史日均</div><div class="value">¥${fmt(r.histAvg)}</div><div class="sub">全部数据均值</div></div>
+        <div class="metric"><div class="label">近3天日均</div><div class="value ${r.last3HasData?'highlight':''}">${r.last3HasData?'¥'+fmt(r.last3Avg):'暂无'}</div><div class="sub">${r.last3HasData?'预测基准':'历史日均（无近3天数据）'}</div></div>
+        <div class="metric"><div class="label">本月合计</div><div class="value">¥${fmt(r.monthTotal)}</div><div class="sub">当月累计</div></div>
+        <div class="metric"><div class="label">本月日均</div><div class="value">¥${fmt(r.monthAvg)}</div><div class="sub">本月每日均值</div></div>
+        <div class="metric"><div class="label">单日最高</div><div class="value danger">¥${fmt(r.maxDaily)}</div><div class="sub">历史单日峰值</div></div>
+        <div class="metric"><div class="label">累计消费</div><div class="value">¥${fmt(r.totalAmt)}</div><div class="sub">全部历史合计</div></div>
+        <div class="metric"><div class="label">本周预测消费</div><div class="value">¥${fmt(r.predicted)}</div><div class="sub">${weekStartStr} → ${weekEndStr}</div></div>
+      </div>
+      ${hasBal&&remainPredict>0?`<div style="font-size:11px;color:#8a9e8a;text-align:right;padding:0 16px 4px">本周剩余天数（${remainDays}天）预计消费 <b style="color:#2c2c2a">¥${fmt(remainPredict)}</b></div>`:''}
+      <div class="predict-row"><span class="label">判断：</span><span class="amount ${hasBal&&sf>0?'red':'green'}">${predictInfo}</span><span class="detail">基于${r.last3HasData?'近3天日均':'历史日均'} ¥${fmt(r.rate)}/天</span></div>
+      <div class="recharge-row">
+        <span class="r-label">上次充值</span><input type="date" value="${info.lastDate||''}" data-supplier="${r.name}" data-field="lastDate" onchange="onRechargeChange(this)">
+        <input type="number" step="0.01" min="0" placeholder="金额" value="${info.lastAmount||''}" data-supplier="${r.name}" data-field="lastAmount" onchange="onRechargeChange(this)">
+        <span class="unit">元</span><span class="r-label" style="margin-left:8px">本次申请</span>
+        <input type="number" step="10000" min="0" placeholder="金额" value="${curReqAmt}" data-supplier="${r.name}" data-field="requestAmount" onchange="onRechargeChange(this)">
+        <span class="unit">元</span>
+        <button class="btn-copy" id="copyBtn_${idx}" onclick="copyPaymentText('${r.name.replace(/'/g,"\\'")}',${idx})">复制付款文案</button>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function renderTable(results){
+  const tb=document.getElementById('tableBody');tb.innerHTML='';
+  const now=new Date();now.setHours(0,0,0,0);
+  const dow=now.getDay()||7;
+  const we=new Date(now);we.setDate(now.getDate()-((dow+6)%7)+6); // 本周日
+  const remainDays=Math.max(0,Math.round((we.getTime()-now.getTime())/86400000));
+  let totB=0,hasc=0,mc=0;
+  results.forEach(r=>{
+    const bal=r.balance!==null?r.balance:null,hasBal=bal!==null;
+    if(hasBal){totB+=bal;hasc++}
+    let daysCol='—';if(hasBal&&r.rate>0)daysCol=fmt(bal/r.rate);
+    const remainP=hasBal&&r.rate>0?r.rate*remainDays:0;
+    const sf=hasBal?remainP-bal:null;let np='—',nc='';
+    if(sf!==null){if(sf>0){np=fmt(sf);nc='cell-red'}else{np='0';nc='cell-green'}if(sf>0)mc++}
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${shortName(r.name)}</td><td>${hasBal?fmt(bal):'—'}</td><td>${daysCol}</td><td>${fmt(r.histAvg)}</td><td>${r.last3HasData?fmt(r.last3Avg):'—'}</td><td>${fmt(r.monthTotal)}</td><td>${fmt(r.monthAvg)}</td><td>${fmt(r.maxDaily)}</td><td>${fmt(r.totalAmt)}</td><td>${fmt(r.predicted)}</td><td class="${nc}">${np}</td>`;
+    tb.appendChild(tr);
+  });
+  const trF=document.createElement('tr');trF.style.fontWeight='500';trF.style.background='#f5f4f0';
+  trF.innerHTML=`<td>${hasc===results.length?'合计':'已填 '+hasc+'/'+results.length}</td><td>${hasc>0?fmt(totB):'—'}</td><td>—</td><td colspan="7">${mc>0?'<span style="color:#A32D2D">'+mc+' 家供应商余额不足，需补款</span>':hasc===results.length?'<span style="color:#3B6D11">所有供应商余额充足</span>':'请填写所有供应商余额'}</td><td>—</td>`;
+  tb.appendChild(trF);
+}
+
+function onRechargeChange(input){
+  const name=input.dataset.supplier,field=input.dataset.field,info=loadRechargeInfo();
+  if(!info[name])info[name]={};
+  if(field==='requestAmount'||field==='lastAmount'){
+    const v=parseFloat(input.value);if(isNaN(v)||v<0){delete info[name][field];input.value=''}else info[name][field]=v;
+  }else{info[name][field]=input.value||undefined;if(!input.value)delete info[name][field]}
+  if(Object.keys(info[name]).length===0)delete info[name];saveRechargeInfo(info);
+}
+
+function formatDateCN(ds){if(!ds)return'—';const p=ds.split('-');if(p.length===3)return`${parseInt(p[0])}年${parseInt(p[1])}月${parseInt(p[2])}日`;return ds}
+
+function copyPaymentText(name,idx){
+  const r=currentResults.find(x=>x.name===name);if(!r)return;
+  const info=loadRechargeInfo(),ri=info[name]||{},now=new Date();
+  const ds=`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+  const bal=r.balance!==null?r.balance:0,dr=r.rate>0?(bal/r.rate).toFixed(1):'—';
+  const ra=ri.requestAmount!==undefined?parseFloat(ri.requestAmount):0,dc=r.rate>0?ra/r.rate:0;
+  const ed=new Date(now);ed.setDate(now.getDate()+Math.floor(dc));
+  const wd=['周日','周一','周二','周三','周四','周五','周六'],nws=new Date(now);nws.setDate(now.getDate()-((now.getDay()||7)-1));const nws2=new Date(nws);nws2.setDate(nws.getDate()+7);
+  let dl=wd[ed.getDay()];if(ed>=nws2)dl='下'+dl;const ef=`${ed.getFullYear()}年${ed.getMonth()+1}月${ed.getDate()}日`;
+  let trend='平稳';if(r.last3HasData&&r.monthAvg>0){if(r.last3Avg>r.monthAvg*1.1)trend='上升';else if(r.last3Avg<r.monthAvg*0.9)trend='下降'}
+  const la=ri.lastAmount!==undefined?fmt(parseFloat(ri.lastAmount)):'—',l3t=r.last3HasData?fmt(r.last3Avg):'暂无近3天数据';
+
+  const text=`充电项目${shortName(name)}额度充值，申请说明如下：
+1、截至${ds}，现金账户余额${fmt(bal)}元，预计仅可支撑约${dr}天，故申请预充值${fmt(ra)}元。
+2、上次充值时间为${formatDateCN(ri.lastDate)}，金额${la}元。本次充值的${fmt(ra)}元预计可用至${dl}（${ef}）。
+3、本月已使用额度${fmt(r.monthTotal)}元，单日最高消费${fmt(r.maxDaily)}元，本月日均消费${fmt(r.monthAvg)}元，近三日日均消费约${l3t}元，消费呈${trend}趋势，详细金额请查看附件。`;
+
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.getElementById('copyBtn_'+idx);
+    if(btn){const o=btn.textContent;btn.textContent='已复制!';btn.classList.add('copied');setTimeout(()=>{btn.textContent=o;btn.classList.remove('copied')},1500)}
+  }).catch(()=>{prompt('请手动复制以下文案：',text)});
+}
+
+function renderCharts(results){
+  const today=new Date();today.setHours(0,0,0,0);const days30=[];
+  for(let i=29;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);days30.push(dateKey(d))}
+  const labels=days30.map(k=>k.slice(5)),datasets=results.map((r,idx)=>({
+    label:shortName(r.name),data:days30.map(k=>r.daily[k]||null),
+    borderColor:COLORS[idx%COLORS.length],backgroundColor:COLORS[idx%COLORS.length]+'22',borderWidth:1.5,pointRadius:2,tension:0.3,spanGaps:true
+  }));
+  if(trendChartInst)trendChartInst.destroy();
+  trendChartInst=new Chart(document.getElementById('trendChart'),{type:'line',data:{labels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+      scales:{x:{ticks:{font:{size:11},maxRotation:45,autoSkip:true,maxTicksLimit:15},grid:{color:'rgba(0,0,0,0.05)'}},
+        y:{ticks:{font:{size:11},callback:v=>'¥'+v.toFixed(0)},grid:{color:'rgba(0,0,0,0.05)'}}}}});
+
+  document.getElementById('legend').innerHTML=results.map((r,i)=>
+    `<span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:3px;border-radius:2px;background:${COLORS[i%COLORS.length]}"></span>${shortName(r.name)}</span>`).join('');
+
+  // --- 近7天折线图 ---
+  const today7=new Date();today7.setHours(0,0,0,0);
+  // 排除今天（数据不完整），取往前7个完整日
+  const days7keys=[];for(let i=7;i>=1;i--){const d=new Date(today7);d.setDate(d.getDate()-i);days7keys.push(dateKey(d));}
+  const labels7=days7keys.map(k=>{const p=k.match(/(\d+)-(\d+)-(\d+)/);return p[2]+'月'+p[3]+'日'});
+  const datasets7=results.map((r,idx)=>({
+    label:shortName(r.name),data:days7keys.map(k=>r.daily[k]||null),
+    borderColor:COLORS[idx%COLORS.length],backgroundColor:COLORS[idx%COLORS.length]+'33',
+    borderWidth:2,pointRadius:4,pointHoverRadius:6,tension:0.3,spanGaps:false,fill:false
+  }));
+  if(daily7ChartInst)daily7ChartInst.destroy();
+  daily7ChartInst=new Chart(document.getElementById('daily7Chart'),{type:'line',data:{labels:labels7,datasets:datasets7},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:ctx=>shortName(ctx.dataset.label)+' ¥'+fmt(ctx.raw)}}},
+      scales:{
+        x:{ticks:{font:{size:12}},grid:{color:'rgba(0,0,0,0.05)'}},
+        y:{ticks:{font:{size:11},callback:v=>'¥'+v.toFixed(0)},grid:{color:'rgba(0,0,0,0.05)'}}
+      }
+    }
+  });
+  document.getElementById('legend7').innerHTML=results.map((r,i)=>
+    `<span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:3px;border-radius:2px;background:${COLORS[i%COLORS.length]}"></span>${shortName(r.name)}</span>`).join('');
+
+  if(predictChartInst)predictChartInst.destroy();
+  predictChartInst=new Chart(document.getElementById('predictChart'),{
+    type:'bar',data:{labels:results.map(r=>shortName(r.name)),
+      datasets:[{label:'本周预测消费',data:results.map(r=>Math.round(r.predicted*100)/100),backgroundColor:'#185FA5cc',borderColor:'#185FA5',borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'预测消费 ¥'+fmt(ctx.raw)}}},
+      scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:11},callback:v=>'¥'+v.toFixed(0)},grid:{color:'rgba(0,0,0,0.05)'}}}}
+  });
+}
+
+// 迁移旧数据中 toISOString 产生的UTC日期key（比本地日期少1天）为正确的本地日期key
+// 使用 localStorage 标记防止重复迁移（只执行一次）
+function migrateDailyKeys(results){
+  // 已迁移过则跳过
+  if(localStorage.getItem('supplier_datekey_migrated') === 'done') return false;
+  const todayStr = dateKey(new Date());
+  let anyMigrated = false;
+  results.forEach(r => {
+    if(!r.daily) return;
+    const fixed = {};
+    let migrated = false;
+    for(const [k,v] of Object.entries(r.daily)){
+      const parts = k.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(parts){
+        const d = new Date(+parts[0], +parts[1]-1, +parts[2]);
+        d.setDate(d.getDate() + 1); // 补偿toISOString的-1天偏移
+        const newKey = dateKey(d);
+        if(newKey <= todayStr){
+          fixed[newKey] = (fixed[newKey] || 0) + v;
+          migrated = true;
+        } else {
+          fixed[k] = v; // 未来日期不迁移
+        }
+      } else {
+        fixed[k] = v;
+      }
+    }
+    if(migrated){ r.daily = fixed; anyMigrated = true; }
+  });
+  // 标记已完成迁移（即使没有数据需要迁移也标记，避免反复尝试）
+  localStorage.setItem('supplier_datekey_migrated', 'done');
+  return anyMigrated;
+}
+
+function showSavedData(data){
+  // 迁移旧的UTC日期key到正确的本地日期（修复历史缓存数据的日期偏移）
+  const migrated = migrateDailyKeys(data.results);
+  if(migrated){
+    // 迁移后回写localStorage，避免每次加载重复迁移
+    const minD = new Date(data.minDate), maxD = new Date(data.maxDate);
+    saveAnalysisData(data.results, data.filename, minD, maxD);
+  }
+  // 合并最新保存的余额
+  const savedBalances=loadBalances();
+  data.results.forEach(r=>{if(savedBalances[r.name]!==undefined)r.balance=savedBalances[r.name]});
+  currentResults=data.results;
+  // 根据当前日期重新计算所有时间相关指标（本月合计、近3天日均、预测等）
+  const {today,weekStart,weekEnd}=recalcMetrics(data.results);
+  const twp=data.results.reduce((s,r)=>s+r.predicted,0),tm=data.results.reduce((s,r)=>s+r.monthTotal,0),ta=data.results.reduce((s,r)=>s+r.totalAmt,0);
+  document.getElementById('infoBar').innerHTML=
+    `<span>文件：<span class="tag">${data.filename}</span></span>`+
+    `<span>更新时间：<span class="tag">${fmtDateTime(data.uploadTime)}</span></span>`+
+    `<span>数据范围：<span class="tag">${data.minDate.toLocaleDateString('zh-CN')} — ${data.maxDate.toLocaleDateString('zh-CN')}</span></span>`+
+    `<span>供应商：<span class="tag">${data.results.length} 家</span></span>`+
+    `<span>本月合计：<span class="tag">¥${fmt(tm)}</span></span>`+
+    `<span>累计消费：<span class="tag">¥${fmt(ta)}</span></span>`+
+    `<span>本周预测总消费：<span class="tag" style="color:#A32D2D">¥${fmt(twp)}</span></span>`;
+  document.getElementById('upload-area').style.display='none';document.getElementById('btnUpdate').style.display='inline-block';
+  renderBalanceBar(data.results);renderCards(data.results,today,weekStart,weekEnd);renderTable(data.results);renderCharts(data.results);
+  document.getElementById('main-content').style.display='block';document.getElementById('balanceBar').style.display='block';
+  // 延迟调用 initWarnSystem，确保函数已定义（定义在文件更下方）
+  setTimeout(function(){ try{initWarnSystem()}catch(e){console.warn('initWarnSystem 延迟调用:',e)} }, 0);
+}
+
+// ============================================================
+// ============ 资金消耗预警系统 ====================
+// ============================================================
+
+let warnCurrentData = { supplier: '', balance: null, mode: 'standard' };
+
+function getLast7Days(daily){
+  // 排除今天的数据（当天数据不完整），取截止到昨天的最近7天
+  const todayStr = dateKey(new Date());
+  return Object.entries(daily)
+    .filter(([k]) => k < todayStr)   // 只取今天之前的日期
+    .sort((a,b) => a[0] < b[0] ? -1 : 1)
+    .slice(-7)
+    .map(([date, amt]) => ({date, amt}));
+}
+
+// 资金预警：切换供应商时自动带入余额
+function onWarnSupplierChange(){
+  const sel = document.getElementById('warnSupplier');
+  const selName = sel.value;
+  const balInput = document.getElementById('warnBalance');
+  if(!selName){ balInput.value = ''; updateWarn(); return; }
+  // 优先从 currentResults 取余额（已合并最新保存的余额），其次从 loadBalances
+  let bal = null;
+  const r = currentResults && currentResults.find(x => x.name === selName);
+  if(r && r.balance !== undefined && r.balance !== null) bal = r.balance;
+  if(bal === null){
+    const saved = loadBalances();
+    bal = saved[selName] !== undefined ? saved[selName] : null;
+  }
+  if(bal !== null && bal !== '' && !isNaN(bal)){
+    balInput.value = bal;
+  } else {
+    balInput.value = '';
+    balInput.placeholder = '请先输入余额';
+  }
+  updateWarn();
+}
+
+function initWarnSystem(){
+  if(!currentResults || currentResults.length === 0) return;
+  const sel = document.getElementById('warnSupplier');
+  const prevVal = sel.value || currentResults[0].name;
+  sel.innerHTML = currentResults.map(r =>
+    `<option value="${r.name}" ${r.name === prevVal ? 'selected' : ''}>${shortName(r.name)} — ${r.name}</option>`
+  ).join('');
+  // Restore balance from saved balances
+  const savedBal = loadBalances();
+  const selName = sel.value;
+  if(savedBal[selName] !== undefined && savedBal[selName] !== null){
+    document.getElementById('warnBalance').value = savedBal[selName];
+    warnCurrentData.balance = savedBal[selName];
+  }
+  updateWarn();
+}
+
+function updateWarn(){
+  try {
+    _updateWarnInner();
+  } catch(e) {
+    console.error('updateWarn error:', e);
+    document.getElementById('warnResult').style.display='none';
+    document.getElementById('warnEmpty').style.display='';
+    document.getElementById('warnEmpty').textContent = '计算出错：' + (e.message || '未知错误');
+  }
+}
+
+function _updateWarnInner(){
+  const warnEmpty = document.getElementById('warnEmpty');
+  const warnResult = document.getElementById('warnResult');
+
+  if(!currentResults || currentResults.length === 0) {
+    warnResult.style.display='none'; warnEmpty.style.display='';
+    warnEmpty.textContent = '请先上传充电订单数据'; return;
+  }
+
+  const name = document.getElementById('warnSupplier').value;
+  console.log('[资金预警] currentResults长度:', currentResults.length, '选中供应商:', name, '可用供应商:', currentResults.map(r=>r.name));
+
+  if(!name) { warnResult.style.display='none'; warnEmpty.style.display=''; warnEmpty.textContent = '请选择供应商'; return; }
+
+  const balVal = parseFloat(document.getElementById('warnBalance').value);
+  const balance = isNaN(balVal) || balVal < 0 ? null : balVal;
+  const mode = document.getElementById('warnMode').value;
+
+  warnCurrentData = { supplier: name, balance, mode };
+
+  const supplier = currentResults.find(r => r.name === name);
+  console.log('[资金预警] 查找供应商结果:', !!supplier);
+  if(!supplier){
+    warnResult.style.display='none'; warnEmpty.style.display='';
+    warnEmpty.textContent = '未找到供应商："' + name + '"。可用：' + currentResults.map(r=>r.name).join('、'); return;
+  }
+
+  const daily = supplier.daily || {};
+  console.log('[资金预警] daily天数:', Object.keys(daily).length);
+
+  const days7 = getLast7Days(daily);
+
+  if(days7.length === 0){
+    warnResult.style.display='none'; warnEmpty.style.display='';
+    warnEmpty.textContent = '该供应商暂无消费数据（共 ' + Object.keys(daily).length + '天）'; return;
+  }
+
+  document.getElementById('warnEmpty').style.display='none';
+  document.getElementById('warnResult').style.display='';
+
+  const n = days7.length;  // number of data points
+
+  // --- Render daily table ---
+  const tbody = document.getElementById('warnDailyBody'); tbody.innerHTML = '';
+  let dailyTotal = 0;
+  days7.forEach((d, i) => {
+    dailyTotal += d.amt;
+    tbody.innerHTML += `<tr><td class="date-cell">${formatDateCN(d.date)}</td><td class="amt-cell">¥${fmt(d.amt)}</td></tr>`;
+  });
+  tbody.innerHTML += `<tr class="row-total"><td>合计</td><td>¥${fmt(dailyTotal)}</td></tr>`;
+
+  // --- Step 1: Base = average of last 3 days ---
+  const last3 = days7.slice(-3);
+  const base = last3.reduce((s,d) => s + d.amt, 0) / last3.length;
+
+  // --- Step 2: Growth Rate ---
+  // 数据天数 >= 5 时用 CDGR（复合日增长率）：r = (Dn/D1)^(1/(n-1)) - 1
+  // 数据天数 < 5 时用日均增量法：r = (平均消费 - 第一天) / 第一天 / n，避免极端值失真
+  const oldest = days7[0].amt;
+  const newest = days7[n - 1].amt;
+  let growthRate = 0;
+  let growthMethod = '';
+  if(n >= 5 && oldest > 0 && newest > 0){
+    growthRate = Math.pow(newest / oldest, 1 / (n - 1)) - 1;
+    // 限制 CDGR 最大绝对值为 30%/天，避免异常数据导致无意义的预测
+    growthRate = Math.max(-0.30, Math.min(0.30, growthRate));
+    growthMethod = 'CDGR';
+  } else if(n >= 2){
+    // 数据太少，用简单线性趋势替代：斜率 / 均值，更稳健
+    const avgAmt = days7.reduce((s,d)=>s+d.amt,0)/n;
+    const slope = (newest - oldest) / Math.max(n - 1, 1);
+    growthRate = avgAmt > 0 ? slope / avgAmt / Math.max(n - 1, 1) : 0;
+    growthRate = Math.max(-0.30, Math.min(0.30, growthRate));
+    growthMethod = '线性趋势';
+  }
+
+  // --- Mode multiplier ---
+  let adjRate = growthRate;
+  let modeLabel = '标准模式';
+  if(mode === 'conservative'){ adjRate = growthRate * 1.2; modeLabel = '保守模式'; }
+  else if(mode === 'optimistic'){ adjRate = growthRate * 0.8; modeLabel = '乐观模式'; }
+
+  // --- Step 3: Future daily predictions ---
+  const predictions = [];
+  let cumulative = 0;
+  for(let day = 0; day < 14; day++){
+    const cost = base * Math.pow(1 + adjRate, day);
+    cumulative += cost;
+    predictions.push({ day, cost, cumulative });
+  }
+
+  // --- Step 4: Supportable days ---
+  let supportDays = null;
+  if(balance !== null && base > 0){
+    let acc = 0;
+    for(let day = 0; day < 365; day++){
+      const fc = base * Math.pow(1 + adjRate, day);
+      acc += fc;
+      if(acc > balance){
+        supportDays = day + (balance - (acc - fc)) / fc;  // fractional
+        break;
+      }
+    }
+    if(supportDays === null) supportDays = 365;
+  }
+
+  // --- Step 5: Risk Level ---
+  let riskLevel = '', riskCls = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const weekEnd = new Date(today); const dow = today.getDay() || 7; weekEnd.setDate(today.getDate() + (7 - dow));
+  const remainingDays = Math.max(1, Math.ceil((weekEnd.getTime() - today.getTime()) / 86400000));
+
+  if(supportDays !== null){
+    if(supportDays >= remainingDays + 2){ riskLevel = '安全'; riskCls = 'risk-safe'; }
+    else if(supportDays >= remainingDays){ riskLevel = '偏低'; riskCls = 'risk-warn'; }
+    else { riskLevel = '危险'; riskCls = 'risk-danger'; }
+  } else {
+    riskLevel = '未输入余额'; riskCls = '';
+  }
+
+  // --- Step 6: Suggested recharge ---
+  let suggestAmt = 0;
+  if(balance !== null && base > 0){
+    let need7 = 0;
+    for(let day = 0; day < 7; day++){
+      need7 += base * Math.pow(1 + adjRate, day);
+    }
+    suggestAmt = Math.max(0, Math.ceil((need7 - balance) / 1000) * 1000);
+  }
+
+  // --- Render cards ---
+  const cards = document.getElementById('warnCards'); cards.innerHTML = '';
+  cards.innerHTML += `<div class="warn-card">
+    <div class="warn-label">当前消耗水平（Base）</div>
+    <div class="warn-value">¥${fmt(base)}</div>
+    <div class="warn-sub">近${last3.length}天日均</div>
+  </div>`;
+  cards.innerHTML += `<div class="warn-card">
+    <div class="warn-label">增长速度${mode === 'standard' ? '' : '（' + modeLabel + '）'}</div>
+    <div class="warn-value ${adjRate > 0 ? 'red' : 'green'}">${(adjRate * 100).toFixed(2)}%</div>
+    <div class="warn-sub">日复合增长率(${growthMethod}) ${mode !== 'standard' ? '(×' + (mode==='conservative'?'1.2':'0.8') + ') ' : ''}原始 ${(growthRate * 100).toFixed(2)}% · 基于${n}天数据</div>
+  </div>`;
+  cards.innerHTML += `<div class="warn-card">
+    <div class="warn-label">预计还能支撑</div>
+    <div class="warn-value ${supportDays !== null && supportDays < 7 ? 'red' : 'green'}">${supportDays !== null ? supportDays.toFixed(1) + ' 天' : '—'}</div>
+    <div class="warn-sub">${supportDays !== null ? '基于当前余额 ¥' + fmt(balance) : '请先输入余额'}</div>
+  </div>`;
+  cards.innerHTML += `<div class="warn-card">
+    <div class="warn-label">风险等级</div>
+    <div class="warn-value">${riskCls ? `<span class="risk-badge ${riskCls}">${riskLevel}</span>` : riskLevel}</div>
+    <div class="warn-sub">本周还需覆盖 ${remainingDays} 天</div>
+  </div>`;
+  cards.innerHTML += `<div class="warn-card">
+    <div class="warn-label">建议充值金额</div>
+    <div class="warn-value orange">¥${suggestAmt > 0 ? new Intl.NumberFormat('zh-CN').format(Math.round(suggestAmt)) : '0'}</div>
+    <div class="warn-sub">保证未来7天资金充足</div>
+  </div>`;
+
+  // --- Render future prediction table ---
+  const ftbody = document.getElementById('warnFutureBody'); ftbody.innerHTML = '';
+  const todayRef = new Date(); todayRef.setHours(0,0,0,0);
+  for(let i = 0; i < 10; i++){
+    const p = predictions[i];
+    const d = new Date(todayRef); d.setDate(d.getDate() + i);
+    const m = d.getMonth() + 1, day = d.getDate(), wks = ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+    const dateStr = m + '月' + day + '日 ' + wks;
+    const marker = supportDays !== null && i === Math.floor(supportDays) ? ' ← 余额耗尽' : '';
+    ftbody.innerHTML += `<tr>
+      <td class="date-cell">Day ${p.day}</td>
+      <td class="date-cell">${dateStr}</td>
+      <td class="amt-cell" style="${marker ? 'color:#A32D2D;font-weight:700' : ''}">¥${fmt(p.cost)}${marker}</td>
+    </tr>`;
+  }
+
+  // --- Save balance when changed ---
+  const savedBal = loadBalances();
+  if(balance !== null){
+    savedBal[name] = balance;
+  } else {
+    delete savedBal[name];
+  }
+  saveBalances(savedBal);
+}
+
+// ============================================================
+// ============ CHELAISHUN PAGE LOGIC ====================
+// ============================================================
+
+// OA table row definition - each 支付通道 → its position in the OA repayment table
+const OA_ROW_CONFIG = [
+  // 自动清分 / 代扣成功
+  { group: '自动清分', subgroup: '代扣成功', channelKey: '农行',
+    qingfen: '自动', jieyouPayCh: '自动清分', deadline: '周一23:50',
+    collectCh: '农行', accountInfo: '河南来顺商业保理有限公司\n账号：\n中国农业银行郑州自贸区支行',
+    payDash: true },
+  { group: '自动清分', subgroup: '代扣成功', channelKey: '宝付',
+    qingfen: '', jieyouPayCh: '交行', deadline: '周二16:00前', collectCh: '农行', accountInfo: '160440110400021692', payDash: false },
+  { group: '自动清分', subgroup: '代扣成功', channelKey: '苏宁',
+    qingfen: '', jieyouPayCh: '交行', deadline: '周二16:00前', collectCh: '农行', accountInfo: '', payDash: false },
+  { group: '自动清分', subgroup: '代扣成功', channelKey: '建行',
+    qingfen: '', jieyouPayCh: '建行', deadline: '周二16:00前', collectCh: '建行', accountInfo: '', payDash: false },
+  { group: '自动清分', subgroup: '代扣成功', channelKey: '工商银行',
+    qingfen: '', jieyouPayCh: '交行/工行', deadline: '周二16:00前', collectCh: '建行/工行',
+    accountInfo: '河南来顺商业保理有限公司\n账号：\n41050178363808000001\n601开立行：中国建设银行股份有限公司郑州铁路支行', payDash: false },
+  // 手动打款 / 主动还款
+  { group: '手动打款', subgroup: '主动还款', channelKey: '对公-微信',
+    qingfen: '手动', jieyouPayCh: '交行/工行', deadline: '周二17:00前', collectCh: '建行', accountInfo: '', payDash: false },
+  { group: '手动打款', subgroup: '主动还款', channelKey: '对公-银行',
+    qingfen: '手动', jieyouPayCh: '交行', deadline: '', collectCh: '建行', accountInfo: '', payDash: false },
+  { group: '手动打款', subgroup: '主动还款', channelKey: '拉卡拉',
+    qingfen: '手动', jieyouPayCh: '交行', deadline: '', collectCh: '建行', accountInfo: '', payDash: false },
+  // 逾期
+  { group: '手动打款', subgroup: '逾期', channelKey: '__OVERDUE__',
+    qingfen: '手动', jieyouPayCh: '交行', deadline: '', collectCh: '建行', accountInfo: '', payDash: false }
+];
+
+// Channel name normalization: raw Excel value → standard name for pivot + OA table
+function normalizeChannelName(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // 精确匹配优先
+  if (s === '农行') return '农行';
+  if (s === '建行') return '建行';
+  if (s === '拉卡拉') return '拉卡拉';
+  if (s === '对公-微信') return '对公-微信';
+  if (s === '对公-银行') return '对公-银行';
+  // 宝付系列
+  if (s === '宝付' || s === '宝付-苏宁支付' || s.includes('宝付')) {
+    if (s.includes('苏宁')) return '苏宁';  // 宝付-苏宁支付 归入苏宁
+    return '宝付';
+  }
+  // 工商银行系列（统一归为工商银行）
+  if (s === '工商银行' || s === '工商银行(ICBC)' || s === '工商银行(ICBC-BF)' ||
+      s.includes('ICBC') || s.includes('工商')) return '工商银行';
+  // 钱包/钱袋等未配置的渠道保留原名
+  return s;
+}
+
+const dropZoneCL=document.getElementById('dropZoneCL');
+const fileInputCL=document.getElementById('fileInputCL');
+dropZoneCL.addEventListener('dragover',e=>{e.preventDefault();dropZoneCL.classList.add('drag-over')});
+dropZoneCL.addEventListener('dragleave',()=>dropZoneCL.classList.remove('drag-over'));
+dropZoneCL.addEventListener('drop',e=>{
+  e.preventDefault();dropZoneCL.classList.remove('drag-over');
+  if(e.dataTransfer.files[0]) processCLFile(e.dataTransfer.files[0]);
+});
+fileInputCL.addEventListener('change',()=>{if(fileInputCL.files[0])processCLFile(fileInputCL.files[0])});
+
+function processCLFile(file){
+  document.getElementById('cl-upload-area').style.display='none';
+  document.getElementById('cl-loading-area').style.display='block';
+  document.getElementById('cl-main-content').style.display='none';
+  document.getElementById('clLoadingMsg').textContent='正在读取客户周卡账单...';
+  const reader=new FileReader();
+  reader.onload=e=>{
+    setTimeout(()=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+        analyzeCLData(rows,file.name);
+      }catch(err){alert('文件读取失败：'+err.message);location.reload();}
+    },50);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Step 1: Analyze → build pivot {channel: {no, yes, count}}
+function analyzeCLData(rows, filename){
+  document.getElementById('clLoadingMsg').textContent='正在分析数据...';
+  setTimeout(()=>{
+    const header=rows[0];
+    // 精确匹配列名：排除「费」「已还」等干扰列
+    const ci={
+      principal: findCol(header,['本金（元）','本金']),
+      channel: findColExact(header,'支付通道'),
+      baoli: findColExact(header,'是否保理')
+    };
+
+    const pivot = {};
+    let totalPrincipal = 0, totalBaoliYes = 0, totalBaoliNo = 0, totalRows = 0;
+    let period = '';
+    let dateMin = '', dateMax = '';
+
+    // Attempt to find a date column
+    const dateColIdx = findCol(header, ['完成时间','交易时间','日期','时间','账单日期']);
+
+    for(let i = 1; i < rows.length; i++){
+      const row = rows[i];
+      const principal = parseFloat(row[ci.principal]) || 0;
+      if(principal <= 0) continue;
+      totalRows++;
+      totalPrincipal += principal;
+
+      const ch = normalizeChannelName(row[ci.channel]);
+      if(!ch) continue;
+
+      const baoliStr = String(row[ci.baoli] || '').trim();
+      const isBaoli = (baoliStr === '是');
+
+      if(!pivot[ch]){ pivot[ch] = { no: 0, yes: 0, count: 0 }; }
+      pivot[ch].count++;
+      pivot[ch][isBaoli ? 'yes' : 'no'] += principal;
+      if(isBaoli) totalBaoliYes += principal; else totalBaoliNo += principal;
+
+      if(!period && row[1]) period = String(row[1]);
+
+      // Date range
+      if(dateColIdx >= 0){
+        const dStr = String(row[dateColIdx] || '').trim();
+        if(dStr && /^\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/.test(dStr)){
+          if(!dateMin || dStr < dateMin) dateMin = dStr;
+          if(!dateMax || dStr > dateMax) dateMax = dStr;
+        }
+      }
+    }
+
+    if(totalRows === 0){ alert('没有找到有效数据，请确认文件格式'); location.reload(); return; }
+
+    clCurrentData = {pivot, filename, period, totalPrincipal, totalBaoliYes, totalBaoliNo, totalRows, uploadTime:new Date(), dateMin, dateMax};
+    localStorage.setItem('cl_saved_data', JSON.stringify(clCurrentData));
+    renderCLResult(clCurrentData);
+  },50);
+}
+
+function renderCLResult(data){
+  const {pivot, filename, period, totalPrincipal, totalBaoliYes, totalBaoliNo, totalRows} = data;
+
+  // Info bar
+  document.getElementById('clInfoBar').innerHTML =
+    `<span>文件：<span class="tag">${filename}</span></span>` +
+    `<span>更新时间：<span class="tag">${fmtDateTime(data.uploadTime)}</span></span>` +
+    (period ? `<span>周期：<span class="tag">${period}</span></span>` : '') +
+    `<span>记录数：<span class="tag">${totalRows.toLocaleString()} 条</span></span>` +
+    `<span>本金总额：<span class="tag" style="font-weight:700">¥${fmt(totalPrincipal)}</span></span>`;
+
+  // ===== Render Pivot Summary Table (Image 1 style) =====
+  renderPivotTable(pivot);
+
+  // ===== Render OA Repayment Table (Image 2 style) =====
+  renderOATable(pivot);
+
+  // Show everything
+  document.getElementById('cl-loading-area').style.display='none';
+  document.getElementById('cl-main-content').style.display='block';
+  document.getElementById('btnUpdateCL').style.display='inline-block';
+}
+
+// ---- Pivot table (渠道 × 是否保理) ----
+function renderPivotTable(pivot){
+  const tbody = document.getElementById('pivotBody'); tbody.innerHTML = '';
+  const sortedChannels = Object.entries(pivot).sort((a,b) => (b[1].no+b[1].yes)-(a[1].no+a[1].yes));
+  let gTotal = 0, gYes = 0, gNo = 0;
+  sortedChannels.forEach(([ch, val]) => {
+    const t = val.no + val.yes;
+    gTotal += t; gYes += val.yes; gNo += val.no;
+    tbody.innerHTML += `<tr><td>${ch}</td><td>${fmt(val.no)}</td><td>${fmt(val.yes)}</td><td>${fmt(t)}</td></tr>`;
+  });
+  tbody.innerHTML += `<tr class="grand-total"><td>合计</td><td>${fmt(gNo)}</td><td>${fmt(gYes)}</td><td>${fmt(gTotal)}</td></tr>`;
+}
+
+// ---- OA repayment table (完全按照用户截图格式重写) ----
+function renderOATable(pivot){
+  const tbody = document.getElementById('oaTableBody'); tbody.innerHTML = '';
+
+  // ===== Account info constants =====
+  const ACCT_ABC = '河南来顺商业保理有限公司\n账号：160440110400021692\n中国农业银行郑州自贸区支行';
+  const ACCT_CCB = '河南来顺商业保理有限公司\n账号：41050178360800000601\n开户行：中国建设银行股份有限公司郑州铁路支行';
+
+  // ===== Merge wallet into 苏宁 =====
+  const mergedPivot = {};
+  for(const [ch, val] of Object.entries(pivot)){
+    const key = (ch === '钱包') ? '苏宁' : ch;
+    if(!mergedPivot[key]) mergedPivot[key] = {no: 0, yes: 0, count: 0};
+    mergedPivot[key].no += val.no;
+    mergedPivot[key].yes += val.yes;
+    mergedPivot[key].count += val.count;
+  }
+
+  // --- Collect per-channel data in OA config order ---
+  const autoRows   = []; // 代扣成功: 取保理=否
+  const manualRows = []; // 主动还款: 取保理=是
+
+  OA_ROW_CONFIG.forEach(cfg => {
+    if(cfg.subgroup === '代扣成功'){
+      const pd = mergedPivot[cfg.channelKey];
+      if(!pd || (pd.no + pd.yes <= 0)) return;
+      autoRows.push({...cfg, data: pd, amount: pd.no});
+    }
+    if(cfg.subgroup === '主动还款'){
+      const pd = mergedPivot[cfg.channelKey];
+      if(!pd || (pd.no + pd.yes <= 0)) return;
+      manualRows.push({...cfg, data: pd, amount: pd.yes});
+    }
+  });
+
+  // --- Compute overdue: 总保理是 - 主动还款已用的保理是 ---
+  let totalBaoliAll = 0;
+  for(const v of Object.values(mergedPivot)) totalBaoliAll += v.yes;
+  const manualBaoliUsed = manualRows.reduce((s,r) => s + (r.data ? r.data.yes : 0), 0);
+  const overdueAmt = Math.max(0, totalBaoliAll - manualBaoliUsed);
+  const hasOverdue = overdueAmt > 0.01;
+
+  // --- 付款金额计算 ---
+  // 4笔: ①宝付 ②苏宁 ③建行 ④工行+手动还款+逾期(合并为第4笔)
+  const payAutoBaofu  = autoRows.find(r => r.channelKey === '宝付')?.amount || 0;
+  const payAutoSuning = autoRows.find(r => r.channelKey === '苏宁')?.amount || 0;
+  const payAutoCCB    = autoRows.find(r => r.channelKey === '建行')?.amount || 0;
+  const icbcAmt = autoRows.find(r => r.channelKey === '工商银行')?.amount || 0;
+  const payMerged = icbcAmt + manualRows.reduce((s,r) => s + r.amount, 0) + overdueAmt;
+
+  // OA表付款总金额 = 4笔之和
+  const payTotal = payAutoBaofu + payAutoSuning + payAutoCCB + payMerged;
+
+  // ===== Build flat row array =====
+  const rows = [];
+
+  // --- Group 1: 自动清分 / 代扣成功 ---
+  autoRows.forEach((r, idx) => {
+    const chDisp = r.channelKey === '工商银行' ? '工行（未开户）' : r.channelKey;
+    rows.push({
+      phase: 'auto', idx,
+      flowGroup: r.channelKey === '工商银行' ? 'ccb' : (r.collectCh === '农行' ? 'abc' : 'ccb'),
+      chDisp,
+      qingfen: r.qingfen,
+      jieyouPayCh: r.jieyouPayCh,
+      deadline: r.deadline,
+      collectCh: r.collectCh,
+      amount: r.amount,
+      payDisplay: r.channelKey === '农行' ? '' : (r.channelKey === '工商银行' ? '' : fmt(r.amount)),
+      isNoPay: r.channelKey === '农行' || r.channelKey === '工商银行'
+    });
+  });
+
+  // --- Group 2: 手动打款 / 主动还款 ---
+  manualRows.forEach((r, idx) => {
+    rows.push({
+      phase: 'manual', idx,
+      flowGroup: 'ccb',
+      chDisp: r.channelKey,
+      qingfen: '手动',
+      jieyouPayCh: r.jieyouPayCh,
+      deadline: '周二17:00前',
+      collectCh: '建行',
+      amount: r.amount,
+      payDisplay: '',
+      isNoPay: false
+    });
+  });
+
+  // --- Group 3: 逾期 ---
+  if(hasOverdue){
+    rows.push({
+      phase: 'overdue', idx: 0,
+      flowGroup: 'ccb',
+      chDisp: '逾期',
+      qingfen: '手动',
+      jieyouPayCh: '交行',
+      deadline: '周二17:00前',
+      collectCh: '建行',
+      amount: overdueAmt,
+      payDisplay: '',
+      isNoPay: false
+    });
+  }
+
+  // ===== Determine grouping spans =====
+  const autoCount = autoRows.length;
+  const manualCount = manualRows.length;
+  const overdueCount = hasOverdue ? 1 : 0;
+  const totalCount = rows.length;
+
+  // 账户分组
+  let abcRowCount = 0;
+  for(let i = 0; i < autoCount; i++){
+    if(autoRows[i].collectCh === '农行') abcRowCount++;
+    else break;
+  }
+  const ccbRowCount = totalCount - abcRowCount;
+
+  // 主动还款：只合并主动还款行数（不含逾期）
+  // 逾期单独占一行代扣结果
+
+  // ===== Render =====
+  tbody.innerHTML = '';
+
+  for(let i = 0; i < rows.length; i++){
+    const r = rows[i];
+    const isAuto = r.phase === 'auto';
+    const isManual = r.phase === 'manual';
+    const isOverdue = r.phase === 'overdue';
+
+    // 定位: 第一手动行索引 = autoCount, 逾期行索引 = autoCount + manualCount
+    const firstManualIdx = autoCount;
+    const overdueIdx = autoCount + manualCount;
+
+    let html = '';
+
+    // Col 1: 每周二还款
+    if(i === 0) html += `<td class="row-header" rowspan="${totalCount}">每周二还款</td>`;
+
+    // Col 2: 车来顺分类
+    if(isAuto && i === 0) html += `<td rowspan="${autoCount}">自动清分</td>`;
+    else if((isManual || isOverdue) && i === firstManualIdx) html += `<td rowspan="${manualCount + overdueCount}">手动打款</td>`;
+
+    // Col 3: 代扣结果
+    if(isAuto && i === 0) html += `<td rowspan="${autoCount}">代扣成功</td>`;
+    else if(isManual && i === firstManualIdx) html += `<td rowspan="${manualCount}">主动还款</td>`;
+    else if(isOverdue) html += `<td>逾期</td>`;
+
+    // Col 4: 车来顺渠道
+    html += `<td>${r.chDisp}</td>`;
+
+    // Col 5: 解悠清分逻辑 - 自动/手动分别合并
+    if(isAuto && i === 0) html += `<td rowspan="${autoCount}">自动</td>`;
+    else if((isManual || isOverdue) && i === firstManualIdx) html += `<td rowspan="${manualCount + overdueCount}">手动</td>`;
+
+    // Col 6: 解悠支付渠道
+    html += `<td>${r.jieyouPayCh}</td>`;
+
+    // Col 7: 打款完成时间 — 按16:00/17:00分别合并
+    // 第一行农行 deadline=周一23:50 单独
+    // 宝付/苏宁/建行/工行 deadline=周二16:00前 → 合并
+    // 主动还款+逾期 deadline=周二17:00前 → 合并
+    if(i === 1 && autoCount > 1) html += `<td rowspan="${autoCount - 1}">周二16:00前</td>`;
+    else if(i === firstManualIdx) html += `<td rowspan="${manualCount + overdueCount}">周二17:00前</td>`;
+    else if(i === 0) html += `<td>周一23:50</td>`;
+
+    // Col 8: 车来顺收款渠道
+    html += `<td>${r.collectCh}</td>`;
+
+    // Col 9: 车来顺账户信息
+    if(i === 0) html += `<td class="text-left amount-detail" rowspan="${abcRowCount}">${ACCT_ABC.replace(/\n/g,'<br/>')}</td>`;
+    else if(i === abcRowCount) html += `<td class="text-left amount-detail" rowspan="${ccbRowCount}">${ACCT_CCB.replace(/\n/g,'<br/>')}</td>`;
+
+    // Col 10: 金额明细
+    html += `<td>${fmt(r.amount)}</td>`;
+
+    // Col 11: 付款金额
+    // — 农行=—(不用付款); 宝付/苏宁/建行=独立; 工行+手动+逾期=合并为第4笔
+    const hasIcbc = autoRows.some(r => r.channelKey === '工商银行');
+    const icbcRowIdx = hasIcbc ? autoCount - 1 : -1; // 工行在auto组最后一行
+    const mergeStartIdx = hasIcbc ? icbcRowIdx : firstManualIdx;
+    const mergeSpan = hasIcbc ? (1 + manualCount + overdueCount) : (manualCount + overdueCount);
+
+    if(isAuto){
+      if(r.channelKey === '农行'){
+        html += `<td class="pay-amount dash">—</td>`;
+      } else if(hasIcbc && i === icbcRowIdx){
+        // 工行启动合并，覆盖 工行+手动全部+逾期
+        html += `<td class="pay-amount pay-subtotal" rowspan="${mergeSpan}">${fmt(payMerged)}</td>`;
+      } else if(r.channelKey === '工商银行'){
+        // 被rowspan覆盖，无输出
+      } else {
+        // 宝付/苏宁/建行 独立显示
+        html += `<td class="pay-amount">${r.payDisplay}</td>`;
+      }
+    } else if(!hasIcbc && i === firstManualIdx){
+      // 无工行时，对公-微信启动合并
+      html += `<td class="pay-amount pay-subtotal" rowspan="${mergeSpan}">${fmt(payMerged)}</td>`;
+    }
+    // 其余手动/逾期行被rowspan覆盖，无输出
+
+    tbody.innerHTML += `<tr>${html}</tr>`;
+  }
+
+  // --- 合计 row ---
+  const grandDetailTotal = rows.reduce((s,r) => s + r.amount, 0);
+  tbody.innerHTML += `<tr class="row-total">
+    <td colspan="9" style="text-align:center;font-weight:700;color:#555">合计</td>
+    <td style="font-weight:700;color:#333;text-align:center">${fmt(grandDetailTotal)}</td>
+    <td class="pay-amount pay-subtotal">${fmt(payTotal)}</td>
+  </tr>`;
+
+  // ===== Save for copy/export =====
+  clCurrentData._autoRows = autoRows;
+  clCurrentData._manualRows = manualRows;
+  clCurrentData._overdueAmt = overdueAmt;
+  clCurrentData._hasOverdue = hasOverdue;
+  clCurrentData._abcRowCount = abcRowCount;
+  clCurrentData._payMerged = payMerged;
+  clCurrentData._payAutoBaofu = payAutoBaofu;
+  clCurrentData._payAutoSuning = payAutoSuning;
+  clCurrentData._payAutoCCB = payAutoCCB;
+  clCurrentData._payTotal = payTotal;
+}
+
+function copyOATable(){
+  if(!clCurrentData||!clCurrentData._autoRows){alert('暂无数据');return}
+  const {_autoRows, _manualRows, _overdueAmt, _hasOverdue, _abcRowCount, _payMerged, _payTotal} = clCurrentData;
+
+  const ACCT_ABC_T = '河南来顺商业保理有限公司 账号：160440110400021692 中国农业银行郑州自贸区支行';
+  const ACCT_CCB_T = '河南来顺商业保理有限公司 账号：41050178360800000601 开户行：中国建设银行股份有限公司郑州铁路支行';
+
+  const out=[];
+  out.push(['每周二还款','车来顺分类','代扣结果','车来顺渠道','解悠清分逻辑','解悠支付渠道','打款完成时间','车来顺收款渠道','车来顺账户信息','金额明细','付款金额']);
+
+  // 代扣成功
+  _autoRows.forEach((r,idx)=>{
+    const chDisp=r.channelKey==='工商银行'?'工行（未开户）':r.channelKey;
+    const acct=idx===0?ACCT_ABC_T:(idx===_abcRowCount?ACCT_CCB_T:'');
+    // 农行=—, 工行=空(合并到第4笔), 宝付/苏宁/建行=独立
+    let payVal;
+    if(r.channelKey==='农行') payVal='—';
+    else if(r.channelKey==='工商银行') payVal='';
+    else payVal=fmt(r.amount);
+    out.push([
+      idx===0?'每周二还款':'',
+      idx===0?'自动清分':'',
+      idx===0?'代扣成功':'',
+      chDisp, r.qingfen||'', r.jieyouPayCh, r.deadline, r.collectCh,
+      acct, fmt(r.amount), payVal
+    ]);
+  });
+
+  // 主动还款 + 逾期 (合并付款，含工行未开户)
+  const manualCount=_manualRows.length;
+  const moCount=manualCount+(_hasOverdue?1:0);
+  _manualRows.forEach((r,idx)=>{
+    out.push([
+      idx===0?'':'',
+      idx===0?'手动打款':'',
+      idx===0?'主动还款':'',
+      r.channelKey, '手动', r.jieyouPayCh, '周二17:00前', '建行',
+      '', fmt(r.amount),
+      idx===0?fmt(_payMerged):''
+    ]);
+  });
+  if(_hasOverdue){
+    out.push(['','','逾期','逾期','手动','交行','周二17:00前','建行','',fmt(_overdueAmt),'']);
+  }
+
+  // 合计
+  const grandDetail=_autoRows.reduce((s,r)=>s+r.amount,0)+_manualRows.reduce((s,r)=>s+r.amount,0)+(_hasOverdue?_overdueAmt:0);
+  out.push(['','','','','','','','','合计',fmt(grandDetail),fmt(_payTotal)]);
+
+  const text=out.map(r=>r.join('\t')).join('\n');
+  navigator.clipboard.writeText(text).then(()=>alert('已复制到剪贴板！')).catch(()=>prompt('请复制：',text));
+}
+
+function exportOATable(){
+  if(!clCurrentData||!clCurrentData._autoRows){alert('暂无数据');return}
+  const {_autoRows, _manualRows, _overdueAmt, _hasOverdue, _payMerged, _payTotal} = clCurrentData;
+
+  const ACCT_ABC_T = '河南来顺商业保理有限公司\n账号：160440110400021692\n中国农业银行郑州自贸区支行';
+  const ACCT_CCB_T = '河南来顺商业保理有限公司\n账号：41050178360800000601\n开户行：中国建设银行股份有限公司郑州铁路支行';
+
+  const abcCount=_autoRows.filter(r=>r.collectCh==='农行').length;
+  const wsData=[[
+    '每周二还款','车来顺分类','代扣结果','车来顺渠道','解悠清分逻辑','解悠支付渠道','打款完成时间','车来顺收款渠道','车来顺账户信息','金额明细','付款金额'
+  ]];
+
+  // 代扣成功
+  _autoRows.forEach((r,idx)=>{
+    const chDisp=r.channelKey==='工商银行'?'工行（未开户）':r.channelKey;
+    const acct=idx===0?ACCT_ABC_T:(idx===abcCount?ACCT_CCB_T:'');
+    let payVal;
+    if(r.channelKey==='农行') payVal='—';
+    else if(r.channelKey==='工商银行') payVal='';
+    else payVal=fmt(r.amount);
+    wsData.push([idx===0?'每周二还款':'',idx===0?'自动清分':'',idx===0?'代扣成功':'',
+      chDisp,r.qingfen||'',r.jieyouPayCh,r.deadline,r.collectCh,
+      acct,fmt(r.amount),payVal]);
+  });
+
+  // 主动还款 + 逾期 (合并付款)
+  _manualRows.forEach((r,idx)=>{
+    wsData.push(['',idx===0?'手动打款':'',idx===0?'主动还款':'',
+      r.channelKey,'手动',r.jieyouPayCh,'周二17:00前','建行','',fmt(r.amount),
+      idx===0?fmt(_payMerged):'']);
+  });
+  if(_hasOverdue){
+    wsData.push(['','','逾期','逾期','手动','交行','周二17:00前','建行','',fmt(_overdueAmt),'']);
+  }
+
+  // 合计
+  const grandDetail=_autoRows.reduce((s,r)=>s+r.amount,0)+_manualRows.reduce((s,r)=>s+r.amount,0)+(_hasOverdue?_overdueAmt:0);
+  wsData.push(['','','','','','','','','合计',fmt(grandDetail),fmt(_payTotal)]);
+
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols']=[{wch:12},{wch:12},{wch:10},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:35},{wch:18},{wch:16}];
+  XLSX.utils.book_append_sheet(wb,ws,'车来顺还款表');
+  XLSX.writeFile(wb,`车来顺还款表_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+// ---- 一键复制OA文案 ----
+function copyOAText(){
+  if(!clCurrentData||!clCurrentData._autoRows){alert('暂无数据');return}
+  const {_payAutoBaofu, _payAutoSuning, _payAutoCCB, _payMerged, _payTotal, dateMin, dateMax} = clCurrentData;
+
+  // 计算还款周期
+  let periodText = '****年**月**日-****年**月**日';
+  let dayCount = '未知';
+  if(dateMin && dateMax){
+    const d1 = new Date(dateMin), d2 = new Date(dateMax);
+    if(!isNaN(d1.getTime()) && !isNaN(d2.getTime())){
+      const diff = Math.round((d2 - d1) / 86400000) + 1;
+      const y1 = d1.getFullYear(), m1 = d1.getMonth() + 1, dd1 = d1.getDate();
+      const y2 = d2.getFullYear(), m2 = d2.getMonth() + 1, dd2 = d2.getDate();
+      periodText = `${y1}年${m1}月${dd1}日-${y2}年${m2}月${dd2}日`;
+      dayCount = String(diff);
+    }
+  }
+  // Fallback: use stored period if date columns not found
+  if(!dateMin && clCurrentData.period){
+    periodText = clCurrentData.period;
+    const m = periodText.match(/(\d{4})[年\-\/](\d{1,2})[月\-\/](\d{1,2})/g);
+    if(m && m.length >= 2){
+      try{
+        const d1 = new Date(m[0].replace(/[年月]/g,'-').replace(/日/,''));
+        const d2 = new Date(m[1].replace(/[年月]/g,'-').replace(/日/,''));
+        if(!isNaN(d1.getTime()) && !isNaN(d2.getTime())){
+          dayCount = String(Math.round((d2 - d1) / 86400000) + 1);
+        }
+      }catch(e){}
+    }
+  }
+
+  const text = `周卡每周二还款：
+1、还款周期：${periodText}，共${dayCount}日；
+2、金额明细：总金额【${fmt(_payTotal)}】，麻烦财务老师分四笔进行打款。
+①宝付渠道的${fmt(_payAutoBaofu)}元，在下午四点前支付到来顺农行；
+②苏宁渠道的${fmt(_payAutoSuning)}元，在下午四点前支付到来顺农行；
+③建行渠道的${fmt(_payAutoCCB)}元，在下午四点前支付到来顺建行；
+④工行+保理渠道的${fmt(_payMerged)}元，在下午五点前支付到来顺建行。`;
+
+  navigator.clipboard.writeText(text).then(()=>alert('OA文案已复制到剪贴板！')).catch(()=>prompt('请复制：',text));
+}
+
+// 车来顺页面：自动加载上次保存的数据
+(function initCL(){
+  try {
+    const raw = localStorage.getItem('cl_saved_data');
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    // 如果旧数据是错误的格式（渠道名是数字），清除它
+    if(d.pivot && Object.keys(d.pivot).some(k => /^\d+(\.\d+)?$/.test(k))){
+      localStorage.removeItem('cl_saved_data');
+      return;
+    }
+    // 自动展示上次数据
+    clCurrentData = d;
+    document.getElementById('cl-upload-area').style.display = 'none';
+    renderCLResult(d);
+  }catch(e){
+    // 旧数据不兼容，清除并恢复上传区域
+    console.error('车来顺数据加载失败，已清除旧数据:', e);
+    localStorage.removeItem('cl_saved_data');
+    clCurrentData = null;
+    document.getElementById('cl-upload-area').style.display = '';
+    document.getElementById('cl-main-content').style.display = 'none';
+    document.getElementById('cl-loading-area').style.display = 'none';
+    document.getElementById('btnUpdateCL').style.display = 'none';
+  }
+})();
+
+// ============================================================
+// ============ OA文案复制功能 ==================================
+// ============================================================
+
+// 格式化日期：月日（如 6月30日）
+function oaFmtDate(d){
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+
+// 路网通行费支付 — 生成文案
+function genOARoad(){
+  const days=parseInt(document.getElementById('oaRoadDays').value),amt=parseFloat(document.getElementById('oaRoadAmt').value);
+  const box=document.getElementById('oaRoadResult'),btn=document.getElementById('btnOARoad');
+  if(!days||days<1||!amt||amt<=0){box.classList.remove('show');btn.disabled=true;return}
+
+  const today=new Date();today.setHours(0,0,0,0);
+  // 周期: 从昨天往前推N天
+  const endD=new Date(today);endD.setDate(endD.getDate()-1);
+  const startD=new Date(endD);startD.setDate(startD.getDate()-days+1);
+  const rangeStr=oaFmtDate(startD)+'-'+oaFmtDate(endD);
+  const todayStr=(today.getMonth()+1)+'月'+today.getDate()+'日';
+
+  // 总金额保留两位小数
+  const amtStr='¥'+amt.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  const text=`路网通行费支付：
+
+时间周期：<span class="oa-red">${rangeStr}</span>，共<span class="oa-red">${days}</span>日；
+
+金额明细：总金额【<span class="oa-bold">${amtStr}</span>】，金额明细见附件【解悠9901货车ETC业务-通行费垫付内部对账表<span class="oa-red">${todayStr}</span>.xlsx】、【通行费垫付款详情截图】；
+
+确认环节：所需垫付的逾期通行费金额来源于（解悠9901后台-数据统计），已与北京网路智联在微信群中确认每日垫付金额无误。并另与赋界恒岳确认应轧差金额（工行轮扣、建行轮扣等）无误，与解悠财务部确认轧差金额无误，目的为确认当日整体9901-货车ETC业务对账准确。`;
+
+  box.innerHTML=text;box.classList.add('show');btn.disabled=false;
+}
+
+// 路网通行费支付 — 复制
+function copyOARoad(){
+  const box=document.getElementById('oaRoadResult'),btn=document.getElementById('btnOARoad');
+  const text=box.innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent='已复制!';btn.style.background='#2E7D32';
+    setTimeout(()=>{btn.textContent='一键复制路网通行费支付OA文案';btn.style.background=''},2000);
+  });
+}
+
+// 营销话费充值 — 生成文案
+function genOACall(){
+  const amt=parseFloat(document.getElementById('oaCallAmt').value),days=parseInt(document.getElementById('oaCallDays').value);
+  const box=document.getElementById('oaCallResult'),btn=document.getElementById('btnOACall');
+  if(!days||days<1||!amt||amt<=0){box.classList.remove('show');btn.disabled=true;return}
+
+  const today=new Date();today.setHours(0,0,0,0);
+  const todayStr=(today.getMonth()+1)+'月'+today.getDate()+'日';
+
+  // 日期列表：昨天往前推N天
+  const dates=[];
+  for(let i=0;i<days;i++){
+    const d=new Date(today);d.setDate(d.getDate()-1-i);
+    dates.push(oaFmtDate(d));
+  }
+  const dateList=dates.join('、');
+  const amtStr='¥'+Number(amt).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  const text=`营销话费充值：
+
+充值时间：<span class="oa-red">${dateList}</span>；
+
+充值金额：总金额【<span class="oa-bold">${amtStr}</span>】；
+
+证明材料：附件【运营商话费充值凭证及发票_<span class="oa-red">${todayStr}</span>.pdf】。`;
+
+  box.innerHTML=text;box.classList.add('show');btn.disabled=false;
+}
+
+// 营销话费充值 — 复制
+function copyOACall(){
+  const box=document.getElementById('oaCallResult'),btn=document.getElementById('btnOACall');
+  const text=box.innerText;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent='已复制!';btn.style.background='#2E7D32';
+    setTimeout(()=>{btn.textContent='一键复制营销话费充值OA文案';btn.style.background=''},2000);
+  });
+}
+
+// ============================================================
+// ============ ICBC 工行收入结算表 ============================
+// ============================================================
+
+let icbcData=null; // {dateMap, month}
+
+// ICBC: 拖拽上传支持
+(function(){
+  const dz=document.getElementById('icbcDropZone');
+  if(!dz) return;
+  dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over')});
+  dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+  dz.addEventListener('drop',e=>{
+    e.preventDefault();dz.classList.remove('drag-over');
+    if(e.dataTransfer.files[0]) processICBCFile(e.dataTransfer.files[0]);
+  });
+})();
+
+function parseICBCDate(v){
+  if(!v) return null;
+  if(v instanceof Date) return v;
+  if(typeof v==='number'&&v>30000){
+    try{const pc=XLSX.SSF.parse_date_code(v);return new Date(pc.y,pc.m-1,pc.d)}catch(e){return null}
+  }
+  const s=String(v).trim();
+  const m=s.match(/(\d{4})[年\/\-](\d{1,2})[月\/\-](\d{1,2})/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+  return null;
+}
+function icbcDateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function isNumICBC(v){return v!==null&&v!==undefined&&typeof v==='number'&&!isNaN(v)}
+function isRef(v){return v===null||v===undefined?false:(typeof v==='string'&&(v==='#REF!'||v.includes('#REF!')))}
+
+function showICBCProgress(pct,msg){
+  const fill=document.getElementById('icbcProgressFill');
+  const text=document.getElementById('icbcProgressText');
+  const wrap=document.getElementById('icbcProgressWrap');
+  if(wrap) wrap.classList.add('show');
+  if(fill) fill.style.width=pct+'%';
+  if(text) text.textContent=msg||('解析中... '+pct+'%');
+}
+function hideICBCUploadUI(){
+  document.getElementById('icbcUploadIcon').style.display='none';
+  document.getElementById('icbcUploadText').style.display='none';
+  document.getElementById('icbcUploadHint').style.display='none';
+  document.getElementById('icbcUploadBtn').style.display='none';
+}
+function restoreICBCUpload(){
+  document.getElementById('icbcUploadIcon').style.display='';
+  document.getElementById('icbcUploadText').style.display='';
+  document.getElementById('icbcUploadHint').style.display='';
+  document.getElementById('icbcUploadBtn').style.display='';
+  const dz=document.getElementById('icbcDropZone');
+  if(dz) dz.style.pointerEvents='';
+  const wrap=document.getElementById('icbcProgressWrap');
+  if(wrap) wrap.classList.remove('show');
+}
+
+function processICBCFile(file){
+  console.log('[ICBC] 文件已选择:', file.name, '大小:', file.size);
+  const dz=document.getElementById('icbcDropZone');
+  if(dz) dz.style.pointerEvents='none';
+  hideICBCUploadUI();
+  showICBCProgress(0,'正在读取文件...');
+
+  const reader=new FileReader();
+  reader.onload=function(e){
+    console.log('[ICBC] FileReader读取完成，长度:', e.target.result.length);
+    try{
+      if(typeof XLSX==='undefined'){
+        alert('XLSX库未加载，请刷新页面重试');
+        return;
+      }
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const sheets=wb.SheetNames;
+      console.log('[ICBC] Excel解析成功，Sheet数:', sheets.length, sheets);
+      showICBCProgress(5,'已读取 '+sheets.length+' 个工作表，开始解析...');
+
+      const dateMap={};
+      let sheetIdx=0;
+      let totalRows=0;
+      // Debug counters
+      let dbg={totalRows:0, noSeq:0, isTotal:0, noDate:0, noDetail:0, accepted:0};
+
+      // Process sheets asynchronously to allow UI updates
+      function processNextSheet(){
+        if(sheetIdx>=sheets.length){
+          // All done - build results and render
+          const dayCount=Object.keys(dateMap).length;
+          console.log('[ICBC] 解析统计:', JSON.stringify(dbg), '最终天数:', dayCount);
+          showICBCProgress(100,'解析完成！共 '+dayCount+' 天数据，正在渲染表格...');
+          setTimeout(()=>{
+            const sorted=Object.entries(dateMap).sort((a,b)=>a[0].localeCompare(b[0]));
+            if(!sorted.length){
+              var diag='总行数:'+dbg.totalRows+' 无序号:'+dbg.noSeq+' 合计行:'+dbg.isTotal+' 无日期:'+dbg.noDate+' 无明细:'+dbg.noDetail+' 接受:'+dbg.accepted;
+              alert('未能从文件中解析出有效数据。\n\n调试信息:\n'+diag+'\n\n请按 F12 打开控制台查看详细日志，或确认上传的是正确的日结算单Excel文件。');
+              restoreICBCUpload();
+              return;
+            }
+            const firstDate=sorted[0][0];
+            const moMatch=firstDate.match(/^\d{4}-(\d{2})/);
+            const month=moMatch?moMatch[1]+'月':'未知';
+            icbcData={dateMap,sorted,month};
+            try{
+              renderICBCResults();
+              document.getElementById('btnICBCExport').disabled=false;
+            }catch(e){
+              console.error('[ICBC] 渲染错误:',e);
+              alert('渲染结果时出错: '+e.message);
+            }
+            // Restore upload zone with success state + re-upload button
+            var icon=document.getElementById('icbcUploadIcon');
+            var txt=document.getElementById('icbcUploadText');
+            var hint=document.getElementById('icbcUploadHint');
+            var btn=document.getElementById('icbcUploadBtn');
+            if(icon){icon.style.display='';icon.textContent='✅';}
+            if(txt){txt.style.display='';txt.textContent='✓ 解析完成 — 共 '+dayCount+' 天数据（点击下方按钮可重新选择文件）';txt.style.color='#1b5e20';}
+            if(hint){hint.style.display='';hint.textContent=sheets.length+' 个工作表已全部解析';}
+            if(btn)btn.style.display='';
+            var dz=document.getElementById('icbcDropZone');if(dz)dz.style.pointerEvents='';
+            var wrap=document.getElementById('icbcProgressWrap');if(wrap)wrap.classList.remove('show');
+          },300);
+          return;
+        }
+
+        const sn=sheets[sheetIdx];
+        const pct=5+Math.round((sheetIdx/sheets.length)*90);
+        showICBCProgress(pct,'解析工作表 '+(sheetIdx+1)+'/'+sheets.length+'：「'+sn+'」');
+
+        const ws=wb.Sheets[sn];
+        const rawData=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+
+        // ===== 自动检测表头 + 构建列映射 =====
+        var colMap=null; // {seq, fundType, date, hist, svc, ch, late, aw, norm, tot}
+        var dataStartRow=0;
+
+        function findColIndex(headers, keywords){
+          if(!headers) return -1;
+          for(var ci=0;ci<headers.length;ci++){
+            var h=String(headers[ci]||'').trim();
+            for(var ki=0;ki<keywords.length;ki++){
+              if(h.indexOf(keywords[ki])>=0) return ci;
+            }
+          }
+          return -1;
+        }
+
+        // Header keywords — ordered by specificity (longer/more specific first)
+        // Each entry: [fieldName, [keywords...]]
+        var hdrRules=[
+          ['seq',   ['序号','编号','No']],
+          ['date',  ['扣款日期','结算日期','扣款日','日期','Date']],
+          ['hist',  ['历史轮扣','历史划扣','历史']],
+          ['svc',   ['服务费']],
+          ['ch',    ['通道费']],
+          ['late',  ['滞纳金']],
+          ['aw',    ['反白费','返白费','白费']],
+          ['norm',  ['正常划扣']],
+          ['tot',   ['合计','总计']],
+          ['fundType',['资金类型','费类']]
+        ];
+
+        // Scan rows to find header (first row with recognizable header text)
+        for(var hi=0;hi<Math.min(15,rawData.length);hi++){
+          var hrow=rawData[hi];if(!hrow||!hrow.length)continue;
+          var testMap={};
+          var usedCols={}; // track which columns are already assigned
+
+          // Process rules in order (more important first)
+          for(var ri=0;ri<hdrRules.length;ri++){
+            var fieldName=hdrRules[ri][0];
+            var keywords=hdrRules[ri][1];
+            var idx=findColIndex(hrow,keywords);
+            if(idx>=0&&!usedCols[idx]){
+              testMap[fieldName]=idx;
+              usedCols[idx]=true;
+            }else if(idx>=0&&usedCols[idx]){
+              // Column already taken — try next keyword match beyond the taken index
+              for(var ci2=idx+1;ci2<hrow.length;ci2++){
+                var h2=String(hrow[ci2]||'').trim();
+                for(var ki2=0;ki2<keywords.length;ki2++){
+                  if(h2.indexOf(keywords[ki2])>=0&&!usedCols[ci2]){
+                    testMap[fieldName]=ci2;
+                    usedCols[ci2]=true;
+                    ci2=hrow.length; // break outer
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          // If we found date + tot (essential columns), treat as header
+          var matchCount=Object.keys(testMap).length;
+          if(matchCount>=3&&(testMap.date>=0||testMap.tot>=0)){
+            colMap=testMap;
+            dataStartRow=hi+1;
+            console.log('[ICBC] Sheet['+sn+'] 表头第'+hi+'行 匹配'+matchCount+'字段:',JSON.stringify(hrow.slice(0,14)),' 映射:',JSON.stringify(colMap));
+            break;
+          }
+        }
+
+        // Fallback: if no header found, use original fixed positions
+        if(!colMap){
+          console.log('[ICBC] Sheet['+sn+'] 未检测到表头，使用默认列位');
+          colMap={seq:1,fundType:2,date:4,hist:5,svc:6,ch:7,late:8,aw:9,norm:10,tot:11};
+          dataStartRow=0;
+        }
+
+        // Ensure missing fields are -1 (not in map), never use fallback for individual fields
+        function safeIdx(key){return colMap[key]!==undefined?colMap[key]:-1;}
+
+        var data=rawData.slice(dataStartRow);
+
+        // DEBUG: Log sample
+        if(sheetIdx===0){
+          console.log('[ICBC] 前3行原始数据(rawData):', JSON.stringify(rawData.slice(0,3)));
+          console.log('[ICBC] 表头检测结果:', JSON.stringify(colMap), '数据起始行:', dataStartRow);
+          if(data.length>0)console.log('[ICBC] 数据区首行:', JSON.stringify(data[0].slice(0,14)));
+        }
+
+        for(let i=0;i<data.length;i++){
+          const row=data[i]; if(!row||!Array.isArray(row)) continue;
+          dbg.totalRows++;
+
+          // Use column map to extract values
+          const seqIdx=colMap.seq>=0?colMap.seq:1;
+          const ftIdx=colMap.fundType>=0?colMap.fundType:2;
+          const dateIdx=colMap.date>=0?colMap.date:4;
+
+          var seq=row[seqIdx];
+          var fundType=row[ftIdx];
+          var dateVal=row[dateIdx];
+
+          // Skip non-data rows: seq not a number, or fundType is 合计
+          if(typeof seq!=='number'||seq<=0){
+            // Also try: if seq looks like text but other columns have numbers, still process
+            var hasNumbers=[colMap.hist,colMap.svc,colMap.norm,colMap.tot].some(function(ci){
+              return ci>=0&&isNumICBC(row[ci]);
+            });
+            if(!hasNumbers){dbg.noSeq++;continue;}
+            // Lenient: accept rows with numeric amounts even without valid seq
+          }
+          var ft=String(fundType||'').trim();
+          if(ft==='合计'||ft.includes('合计')){dbg.isTotal++;continue;}
+
+          const d=parseICBCDate(dateVal);
+          if(!d){dbg.noDate++;continue;}
+          const dateStr=icbcDateKey(d);
+
+          // Extract detail columns using map (-1 means missing)
+          const histIdx=safeIdx('hist');
+          const svcIdx=safeIdx('svc');
+          const chIdx=safeIdx('ch');
+          const lateIdx=safeIdx('late');
+          const awIdx=safeIdx('aw');
+          const normIdx=safeIdx('norm');
+          const totIdx=safeIdx('tot');
+
+          // Read cell value at idx (or null if idx<0 or out of bounds)
+          function cellVal(idx){return idx>=0?row[idx]:null;}
+          var hist=cellVal(histIdx), svc=cellVal(svcIdx), ch=cellVal(chIdx), late=cellVal(lateIdx), aw=cellVal(awIdx), norm=cellVal(normIdx), tot=cellVal(totIdx);
+          const hasDetail=[hist,svc,ch,late,aw,norm,tot].some(v=>v!==null&&v!==undefined);
+          if(!hasDetail){dbg.noDetail++;continue;}
+
+          totalRows++;
+          dbg.accepted++;
+          const isOverride=!!dateMap[dateStr];
+          const prevSheet=isOverride?dateMap[dateStr].sheet:'';
+          const errors=[];
+
+          const checkCol=(v,name,idx)=>{
+            if(idx<0) return null; // column not present in header
+            if(isRef(v)){errors.push(name+'#REF!');return null}
+            if(isNumICBC(v)) return v;
+            if(v===null||v===undefined){errors.push(name+'缺失');return null}
+            return null;
+          };
+
+          const histVal=checkCol(hist,'历史轮扣',histIdx);
+          const svcVal=checkCol(svc,'服务费',svcIdx);
+          const chVal=checkCol(ch,'通道费',chIdx);
+          const lateVal=checkCol(late,'滞纳金',lateIdx);
+          const awVal=checkCol(aw,'反白费',awIdx);
+          const normVal=checkCol(norm,'正常划扣',normIdx);
+          const totVal=checkCol(tot,'合计',totIdx);
+
+          // Calculate service fee: sum of present parts (ignore missing columns)
+          const feeParts=[svcVal,chVal,lateVal,awVal];
+          const validParts=feeParts.filter(isNumICBC);
+          const serviceFee=validParts.length>0?validParts.reduce((a,b)=>a+b,0):null;
+
+          if(isNumICBC(histVal)&&isNumICBC(serviceFee)&&isNumICBC(normVal)&&isNumICBC(totVal)){
+            const calcTot=histVal+serviceFee+normVal;
+            if(Math.abs(calcTot-totVal)>0.5){
+              errors.push('合计不匹配(计'+calcTot.toFixed(2)+'/原'+totVal.toFixed(2)+')');
+            }
+          }
+
+          if(isOverride&&prevSheet!==sn){
+            const oldTot=dateMap[dateStr].tot;
+            const newTot=totVal;
+            if(isNumICBC(oldTot)&&isNumICBC(newTot)&&Math.abs(oldTot-newTot)>0.5){
+              errors.push('多表冲突(原表'+prevSheet+'='+oldTot+')');
+            }
+          }
+
+          dateMap[dateStr]={hist:histVal,serviceFee,norm:normVal,tot:totVal,feeParts,errors,sheet:sn};
+        }
+
+        sheetIdx++;
+        // Yield to browser for UI repaint, then process next sheet
+        setTimeout(processNextSheet,0);
+      }
+
+      processNextSheet();
+    }catch(err){
+      alert('解析失败: '+err.message+'\n请确认上传的是正确的日结算单Excel文件。');
+      console.error('[ICBC] 解析错误:', err);
+      restoreICBCUpload();
+    }
+  };
+  reader.onerror=function(){
+    alert('文件读取失败，请重试。');
+    restoreICBCUpload();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderICBCResults(){
+  if(!icbcData||!icbcData.sorted.length) return;
+  const {sorted,month}=icbcData;
+  const container=document.getElementById('icbcResult');
+
+  // Stats
+  const totalDates=sorted.length;
+  const errDates=sorted.filter(([,v])=>v.errors.length>0).length;
+
+  let html=`<div class="icbc-stats">
+    <span>月份: <b>${month}</b></span>
+    <span>结算天数: <b>${totalDates}</b></span>
+    <span class="${errDates?'stat-err':'stat-ok'}">异常: <b>${errDates}</b>${errDates?' 天':' — 无异常'}</span>
+    <span>类型: <select id="icbcBizType" onchange="this.blur()" style="padding:2px 8px;border:0.5px solid #ccc;border-radius:4px;font-size:12px;background:#fff;cursor:pointer"><option value="路网">路网</option><option value="速通">速通</option></select></span>
+    <button class="btn-icbc primary" id="btnICBCExport" onclick="exportICBC()" disabled style="margin-left:auto;padding:4px 16px;border-radius:6px;font-size:12px;font-weight:500">📥 导出 Excel</button>
+  </div>`;
+
+  html+='<div class="icbc-result"><table class="icbc-table"><thead><tr>';
+  const headers=['日期','历史轮扣金额','服务费总和','正常划扣金额','合计金额','校验','备注'];
+  headers.forEach(h=>html+=`<th>${h}</th>`);
+  html+='</tr></thead><tbody>';
+
+  sorted.forEach(([dateStr,row])=>{
+    const d=new Date(dateStr);
+    const dateCN=(d.getMonth()+1)+'月'+d.getDate()+'日';
+    const hasErr=row.errors.length>0;
+    const rowClass=hasErr?'row-error':'';
+
+    const fmtCell=(v,cls)=>{
+      if(v===null||v===undefined) return `<td class="cell-missing">—</td>`;
+      return `<td class="${cls||''}">${isNumICBC(v)?v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):v}</td>`;
+    };
+    const fmtErrCell=(v,cls)=>{
+      if(v===null||v===undefined) return `<td class="cell-missing cell-error">—</td>`;
+      return `<td class="cell-error ${cls||''}">${isNumICBC(v)?v.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):v}</td>`;
+    };
+
+    const histErr=row.errors.some(e=>e.includes('历史轮扣'));
+    const svcErr=row.errors.some(e=>e.includes('服务费')||e.includes('通道费')||e.includes('滞纳金')||e.includes('反白费'));
+    const normErr=row.errors.some(e=>e.includes('正常划扣'));
+    const totErr=row.errors.some(e=>e.includes('合计'));
+
+    // Fee parts display (show all parts, null means column not in header)
+    const fp=row.feeParts||[];
+    const feeDetail=svcErr?'':(fp.length>0?fp.map(v=>isNumICBC(v)?v.toFixed(2):(v===null?'—':'?')).join(' + '):'');
+
+    html+=`<tr class="${rowClass}">
+      <td class="date-cell">${dateCN}</td>`+
+      (histErr?fmtErrCell(row.hist,'amt-cell'):fmtCell(row.hist,'amt-cell'))+
+      (svcErr?fmtErrCell(row.serviceFee,'amt-cell'):fmtCell(row.serviceFee,'amt-cell'))+
+      (normErr?fmtErrCell(row.norm,'amt-cell'):fmtCell(row.norm,'amt-cell'))+
+      (totErr?fmtErrCell(row.tot,'amt-cell'):fmtCell(row.tot,'amt-cell'))+
+      `<td class="${row.errors.length?'cell-error':''}" style="font-size:11px">${row.errors.length?row.errors.join('；'):'✓'}</td>
+      <td style="font-size:10px;color:#999">${feeDetail}</td>
+    </tr>`;
+  });
+
+  // Totals row
+  const sumH=sorted.reduce((s,[,v])=>s+(isNumICBC(v.hist)?v.hist:0),0);
+  const sumS=sorted.reduce((s,[,v])=>s+(isNumICBC(v.serviceFee)?v.serviceFee:0),0);
+  const sumN=sorted.reduce((s,[,v])=>s+(isNumICBC(v.norm)?v.norm:0),0);
+  const sumT=sorted.reduce((s,[,v])=>s+(isNumICBC(v.tot)?v.tot:0),0);
+
+  html+=`<tr style="border-top:2px solid #c8e6c9;font-weight:700;background:#f1f8f1">
+    <td class="date-cell">合计</td>
+    <td class="amt-cell">${sumH.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td class="amt-cell">${sumS.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td class="amt-cell">${sumN.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td class="amt-cell">${sumT.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td></td><td></td>
+  </tr>`;
+
+  html+='</tbody></table></div>';
+  container.innerHTML=html;
+}
+
+function exportICBC(){
+  if(!icbcData||!icbcData.sorted.length) return;
+  const {sorted,month}=icbcData;
+  const wb=XLSX.utils.book_new();
+  const rows=[['日期','历史轮扣金额','服务费总和','正常划扣金额','合计金额']];
+
+  sorted.forEach(([dateStr,row])=>{
+    const d=new Date(dateStr);
+    const dateFmt=d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate();
+    rows.push([
+      dateFmt,
+      isNumICBC(row.hist)?row.hist:'',
+      isNumICBC(row.serviceFee)?row.serviceFee:'',
+      isNumICBC(row.norm)?row.norm:'',
+      isNumICBC(row.tot)?row.tot:''
+    ]);
+  });
+
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:12},{wch:16},{wch:14},{wch:16},{wch:14}];
+
+  // Format cells as numbers with 2 decimal places
+  for(let r=1;r<rows.length;r++){
+    for(let c=1;c<5;c++){
+      const cell=XLSX.utils.encode_cell({r,c});
+      if(ws[cell]&&typeof ws[cell].v==='number'){
+        ws[cell].z='#,##0.00';
+      }
+    }
+  }
+
+  XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+  const bizType=document.getElementById('icbcBizType');
+  const bizLabel=bizType?bizType.value:'路网';
+  const filename=`${new Date().getFullYear()}年${month}${bizLabel}日结算单汇总.xlsx`;
+  XLSX.writeFile(wb,filename);
+}
+
+// ===== 页面初始化（放在所有函数定义之后）=====
+(function init(){const s=loadSavedData();if(s)showSavedData(s)})();
+
+</script>
+</body>
+</html>
